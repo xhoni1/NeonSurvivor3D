@@ -6,6 +6,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, stroke, ink, lance, crescent, ringBurst, gush, sigil, pop, impact, lensPulse, lens, shellFx, runeRing, slash, tickSlashes, clearSlashes } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -81,7 +82,7 @@ export function tickShrine(dt: number) {
     if (!DS) {
       if ((G.fire1 || pr(1) || G.auto) && SHR.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 600)) { SHR.cd = .5 * cdm(); infuse(1); const m = cm1(); BU.push({ x: P.x + c * 24, y: P.y + s * 24, vx: c * 1250, vy: s * 1250, a: ang, life: .5, d: sd() * 1.3 * m, n: 0, tr: [], hit: new Set<number>() }); snd.zap(); } }
       hold('shrine', dt, pal, ang, sd(), AP);
-      if ((G.spReq || pr(2)) && SHR.sp <= 0) { SHR.sp = .5 * cdm(); infuse(2); const q = aimPt(520); BD.push({ x: q.x, y: q.y, t: 0, dur: 1.7 + 1.2 * cm2(), R: 150 * sz(cm2()), tk: 0, m: cm2() }); lensPulse(q.x, q.y, 220, .7, .8); snd.boom(); }
+      if ((G.spReq || pr(2)) && SHR.sp <= 0) { SHR.sp = .5 * cdm(); infuse(2); const q = aimPt(520); (bigRmb('shrine', sd()) ? [] : BD).push({ x: q.x, y: q.y, t: 0, dur: 1.7 + 1.2 * cm2(), R: 150 * sz(cm2()), tk: 0, m: cm2() }); lensPulse(q.x, q.y, 220, .7, .8); snd.boom(); }
       { const m = Math.max(SHR.cd, SHR.sp); SHR.cd = SHR.sp = m; }
       if (pr(3) && rdy(3)) { use(3); cost(.02); SPR.push({ x: P.x, y: P.y, vx: c * 1000, vy: s * 1000, a: ang, life: .6, d: sd() * 3.4, hit: new Set<number>() }); snd.zap(); }
       if (pr(4) && rdy(4)) { use(4); cost(.02); for (let k = -4; k <= 4; k++) { const a = ang + k * .075; NE.push({ x: P.x, y: P.y, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, a, life: .42, d: sd() * .7, hit: new Set<number>() }); } snd.zap(); }

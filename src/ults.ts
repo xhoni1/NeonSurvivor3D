@@ -17,7 +17,7 @@ export const UD = [
   { id: 1, n: 'Orbital Strike', c: 0xffffff, d: 'A barrage of light pillars rains on the battlefield.' },
   { id: 2, n: 'Void Collapse', c: 0xa05bff, d: 'A black hole drags everything in, then collapses in a blast.' },
   { id: 3, n: 'Celestial Ascension', c: 0xe9e1ff, d: 'Grow wings, become invulnerable and rain pillars of light.' },
-  { id: 12, n: 'Midnight', c: 0x20e070, d: 'A clock the size of the sky opens above you. It tolls every 1.2s, tearing the souls from every enemy nearby, ghost thralls rise to fight for you, you regenerate, and at the twelfth stroke every soul is ripped out at once.' },
+  { id: 12, n: 'Midnight', c: 0x20e070, d: 'Soul Harvest Storm. Every enemy on screen has its soul ripped out at once. Thousands of souls spiral up into a tornado above you while it drains and holds everything, then it slams down as one giant blast with a banshee scream and hunting spirits.' },
   { id: 11, n: 'Beyond All', c: 0xd01a4a, d: 'An eclipse opens above you. For 10s dark meteors fall on your enemies, void dragons sweep out from you every few seconds, a shadow phoenix dives at the halfway point, you regenerate, and it ends in a cosmic collapse.' },
   { id: 10, n: 'Malevolent Shrine', c: 0xe0143c, d: 'Your domain opens: a black shrine field with pillars at its rim. For 8s everything inside is cut apart without pause, Black Flashes hit the nearest enemy, and you heal and move faster. It ends in a huge cross-cut.' },
   { id: 9, n: 'Jinton: Genesis Annihilation', c: 0xffc94a, d: 'A vast cube of dust closes around the field, holds everything, then erases all matter inside.' },

@@ -6,7 +6,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
-import { PAL, ringBurst, gush, sigil, pop, lens, lensPulse, runeRing, ghost, clockFace, soulWisp, tickWisps, clearWisps } from './vfx';
+import { PAL, ringBurst, gush, sigil, pop, lens, lensPulse, runeRing, specter, clockFace, soulWisp, tickWisps, clearWisps } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
 const pal = PAL.aethora;
@@ -67,7 +67,7 @@ function blast(x: number, y: number, R: number, d: number, big = false) {
 function rip(e: any, healPct: number, n = 3) { for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n); NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
 function addThrall(x: number, y: number, life: number) { if (TH.length < 14) TH.push({ x, y, a: Math.random() * TAU, life, max: life, tk: 0, seed: Math.random() * 9 }); }
 /** Midnight (stage-1 version): a sky clock tolls every 1.2s tearing souls from every nearby enemy, ghost thralls rise, twelve strikes at the end. */
-export function startAethUlt() { UL.push({ t: 0, dur: 10, tl: .5, sp: .4, n: 0, ln: 0 }); AE.ult = 10; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
+export function startAethUlt() { UL.push({ t: 0, dur: 4.4, tk: 0, slam: false }); AE.ult = 4.4; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
 
 let errT = 0;
 /** never let a bug in Aethora's effects freeze the game: errors are caught, logged once a second, and the effect lists are cleared */
@@ -84,7 +84,7 @@ function tickAethIn(dt: number) {
     hold('aethora', dt, pal, ang, md(), AP);
     if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(560), R = 90 + 230 * k;   // charging Soul Harvest: a ghost rises at the cursor and the hand ring grows
       clockFace(q.x, q.y, R * .55, pal, .5 + .4 * k, T, T * 3 * (1 + k)); sigil(q.x, q.y, R, pal, .6, 5, T * .6); runeRing(q.x, q.y, R * 1.1, .5 * k, pal, T, 12, 6);
-      ghost(q.x, q.y, 40 + 100 * k, ang + Math.PI, .4 + .6 * k, T, pal, .7 + 1.1 * k);
+      specter(q.x, q.y, 40 + 100 * k, ang + Math.PI, .4 + .6 * k, T, pal, .7 + 1.1 * k);
       for (let a = 0; a < 3 + Math.floor(6 * k); a++) { const an = T * 1.5 + a / (3 + 6 * k) * TAU; fx.p(q.x + Math.cos(an) * R, 18, q.y + Math.sin(an) * R, 0, 40, 0, .3, 10, pal.hot, 4, 0, 0, 1); } }
     if ((G.spReq || pr(2)) && AE.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; AE.sp = (big ? 1.2 : .6) * cdm(); infuse(2); techFx('aethora', 2, AP); const m = cm2(), q = aimPt(560), R = big ? 160 + 120 * (G.cm2 - 1) : 620, cx = big ? q.x : AP.x, cy = big ? q.y : AP.y;
       const tg = E.filter(e => !e.dead && e.type < 4 && (e.x - cx) ** 2 + (e.y - cy) ** 2 < R * R && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 760 ** 2).sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2)).slice(0, big ? 14 : 5);
@@ -133,7 +133,7 @@ function tickAethIn(dt: number) {
   for (let i = TH.length - 1; i >= 0; i--) { const h = TH[i]; if (play) { h.life -= dt; h.tk -= dt; const tg = nearest(h.x, h.y, 700);
       if (tg) { const dx = tg.x - h.x, dy = tg.y - h.y, d = Math.hypot(dx, dy) || 1; const da0 = Math.atan2(dy, dx) - h.a, da = Math.atan2(Math.sin(da0), Math.cos(da0)); h.a += da * Math.min(1, dt * 8); h.x += Math.cos(h.a) * 330 * dt; h.y += Math.sin(h.a) * 330 * dt;
         if (h.tk <= 0 && d < tg.r + 70) { h.tk = .35; hit(tg, md() * .9, h.x, h.y, 120); soulWisp(tg.x, tg.y, .002); gush(tg.x, tg.y, pal, 3, 180); } } else { h.x += Math.cos(h.a) * 80 * dt; h.y += Math.sin(h.a) * 80 * dt; } }
-    const env = Math.min(1, h.life * 2, (h.max - h.life) * 4); if (env > .02) ghost(h.x, h.y, 70, h.a, env, T + h.seed, pal, .95);
+    const env = Math.min(1, h.life * 2, (h.max - h.life) * 4); if (env > .02) specter(h.x, h.y, 70, h.a, env, T + h.seed, pal, .95);
     if (h.life <= 0) { pop(h.x, h.y, 60, pal, .2); TH.splice(i, 1); } }
   // ---- Life Drain: a beam locks onto the nearest enemies, withers them, and soul-wisps pour back to you ----
   for (let i = LD.length - 1; i >= 0; i--) { const l = LD[i]; if (play) l.t += dt;
@@ -149,11 +149,11 @@ function tickAethIn(dt: number) {
     fx.gnd(P.x, P.y, 56, pal.core, .5 * env, 1, .3, 0, 0, 1.1); if (l.t >= l.dur) LD.splice(i, 1); }
   // ---- Soul Walk husk: the empty body stands where you left it, then detonates ----
   for (let i = HU.length - 1; i >= 0; i--) { const h = HU[i]; if (play) h.t += dt; const k = h.t / h.dur, env = Math.min(1, (1 - k) * 2, h.t * 6);
-    ghost(h.x, h.y, 78 + 12 * Math.sin(h.t * 20) * k, h.a, env, T, pal, 1.05); fx.gnd(h.x, h.y, 70 + 40 * k, pal.core, .5 * k, 1, h.t, 0, 0, 1.2); lens(h.x, h.y, 120 + 120 * k, .25 * k);
+    specter(h.x, h.y, 78 + 12 * Math.sin(h.t * 20) * k, h.a, env, T, pal, 1.05); fx.gnd(h.x, h.y, 70 + 40 * k, pal.core, .5 * k, 1, h.t, 0, 0, 1.2); lens(h.x, h.y, 120 + 120 * k, .25 * k);
     if (play && !h.done && h.t >= h.dur) { h.done = true; blast(h.x, h.y, 180, md() * 3, true); lensPulse(h.x, h.y, 300, 1, .5, true); for (const e of E) { if (!e.dead && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < 200 ** 2) soulWisp(e.x, e.y, .003); } HU.splice(i, 1); } }
   // ---- Restless Legion: ranks of ghost soldiers charge in a line ----
   for (let i = LG.length - 1; i >= 0; i--) { const g = LG[i]; if (play) g.t += dt; if (g.t < 0) continue; const sp = 760, cs = Math.cos(g.a), sn = Math.sin(g.a); if (play) { g.x += cs * sp * dt; g.y += sn * sp * dt; }
-    const env = Math.min(1, g.t * 6, (1.05 - g.t) * 5); ghost(g.x, g.y, 74, g.a, env, T + g.seed, pal, .9); const tr = [g.x - cs * 160, 22, g.y - sn * 160, g.x, 22, g.y]; fx.rib(tr, 3, 24, pal.mid, .5 * env, 0, 0); fx.rib(tr, 1, 8, pal.core, .8 * env, 0, 0);
+    const env = Math.min(1, g.t * 6, (1.05 - g.t) * 5); specter(g.x, g.y, 74, g.a, env, T + g.seed, pal, .9); const tr = [g.x - cs * 160, 22, g.y - sn * 160, g.x, 22, g.y]; fx.rib(tr, 3, 24, pal.mid, .5 * env, 0, 0); fx.rib(tr, 1, 8, pal.core, .8 * env, 0, 0);
     fx.rib([g.x + cs * 20, 56, g.y + sn * 20, g.x + cs * 78, 54, g.y + sn * 78], 5, 1, pal.hot, .9 * env, 5, 0);   // each soldier carries a spectral spear
     if (play) { for (const e of E) { if (e.dead || g.hit.has(e.id)) continue; if ((e.x - g.x) ** 2 + (e.y - g.y) ** 2 < (e.r + 60) ** 2) { g.hit.add(e.id); hit(e, md() * 1.7, g.x - cs * 40, g.y - sn * 40, 180); gush(e.x, e.y, pal, 4, 200); if (Math.random() < .4) soulWisp(e.x, e.y, .0015); } } }
     if (g.t >= 1.05) LG.splice(i, 1); }
@@ -170,7 +170,7 @@ function tickAethIn(dt: number) {
   for (let i = BN.length - 1; i >= 0; i--) { const b = BN[i]; if (play) b.t += dt;
     for (let r = 0; r < 3; r++) { const t0 = b.t - r * .28; if (t0 < 0) continue; const p = Math.min(1, t0 / 1.1), R = 40 + 480 * p, al = 1 - p, nF = 9;
       const ring: number[] = []; for (let j = 0; j <= 36; j++) { const an = j / 36 * TAU; ring.push(b.x + Math.cos(an) * R, 20, b.y + Math.sin(an) * R * .96); } fx.rib(ring, 22 * al + 4, 22 * al + 4, pal.core, .6 * al, 8, 0); fx.rib(ring, 5, 5, pal.hot, .9 * al, 0, 0);
-      for (let f = 0; f < nF; f++) { const an = f / nF * TAU + r * .35 + p * .8, hx = b.x + Math.cos(an) * R, hy = b.y + Math.sin(an) * R; ghost(hx, hy, 60 + 30 * Math.sin(T * 12 + f), an + Math.PI, al * .9, T + f, pal, .6); }
+      for (let f = 0; f < nF; f++) { const an = f / nF * TAU + r * .35 + p * .8, hx = b.x + Math.cos(an) * R, hy = b.y + Math.sin(an) * R; specter(hx, hy, 60 + 30 * Math.sin(T * 12 + f), an + Math.PI, al * .9, T + f, pal, .6); }
       if (play && p < 1) for (const e of E) { if (e.dead || b.hit[r].has(e.id)) continue; const d = Math.hypot(e.x - b.x, e.y - b.y); if (Math.abs(d - R) < e.r + 36) { b.hit[r].add(e.id); hit(e, md() * 1.6, b.x, b.y, 200); if (e.type < 4) e.hold = Math.max(e.hold || 0, .8); soulWisp(e.x, e.y, .002); } } }
     lens(b.x, b.y, 80 + 480 * Math.min(1, b.t / 1.1), .35 * (1 - Math.min(1, b.t / 1.5))); if (b.t >= 1.7) BN.splice(i, 1); }
   // ---- Reaping: the souls of recent kills rise and hunt ----
@@ -184,18 +184,31 @@ function tickAethIn(dt: number) {
     if (r.life <= 0) { pop(r.x, r.y, 40, pal, .2); RP.splice(i, 1); } }
   // ---- Soul Shield: five captured souls circle you as guards ----
   if (AE.shT > 0 && AE.sh > 0) { const al = Math.min(1, AE.shT * 2), f = AE.sh / (55 + 8 * P.lv);
-    for (let k = 0; k < 5; k++) { const an = T * 1.8 + k / 5 * TAU, px = P.x + Math.cos(an) * 66, py = P.y + Math.sin(an) * 66; ghost(px, py, 46, an + Math.PI / 2, al * (.4 + .6 * f), T + k, pal, .55); }
+    for (let k = 0; k < 5; k++) { const an = T * 1.8 + k / 5 * TAU, px = P.x + Math.cos(an) * 66, py = P.y + Math.sin(an) * 66; specter(px, py, 46, an + Math.PI / 2, al * (.4 + .6 * f), T + k, pal, .55); }
     fx.gnd(P.x, P.y, 86, pal.mid, .3 * al * f, 0, 0, 0, 0, .8); sigil(P.x, P.y, 76, pal, .35 * al, 8, T); }
-  // ---- Midnight (ultimate): a clock the size of the sky; each toll tears the souls from everyone nearby ----
-  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; AE.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 2.5, (u.dur - u.t) * 2), sweep = u.t * 6.2;
-    clockFace(P.x, P.y, 300, pal, .9 * env, T, sweep); clockFace(P.x, P.y, 120, pal, .6 * env, T * 1.5, -sweep * 1.7); runeRing(P.x, P.y, 330, .4 * env, pal, T, 12, 6); lens(P.x, P.y, 420, .25 * env, true);
-    if (play) { u.tl -= dt; u.sp -= dt;
-      if (u.tl <= 0 && u.t < u.dur - .5) { u.tl = 1.2; u.n++; for (const e of E) { if (e.dead || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue; hit(e, md() * 1.5, P.x, P.y, 40); if (Math.random() < .4) soulWisp(e.x, e.y, .004); }
-        addShock(P.x, P.y, 10, 700, .6, .4); V.shake = Math.max(V.shake, .3); lensPulse(P.x, P.y, 500, .8, .5, true); snd.boom(); }
-      if (u.sp <= 0 && u.t < u.dur - 1) { u.sp = .5; const tg = nearest(P.x, P.y, 600); const a = Math.random() * TAU; addThrall(tg ? tg.x + Math.cos(a) * 120 : P.x + Math.cos(a) * 200, tg ? tg.y + Math.sin(a) * 120 : P.y + Math.sin(a) * 200, 4); }
-      heal(.02 * dt);
-      if (u.n > 0 && u.n !== u.ln && u.n % 3 === 0 && u.t < u.dur - 1) { u.ln = u.n; const tg = nearest(P.x, P.y, 800), a0 = tg ? Math.atan2(tg.y - P.y, tg.x - P.x) : Math.random() * TAU, cs0 = Math.cos(a0), sn0 = Math.sin(a0); for (let rk = 0; rk < 3; rk++) for (let k = -2; k <= 2; k++) { const off = k * 62 + (rk % 2) * 31; LG.push({ x: P.x - sn0 * off - cs0 * rk * 70, y: P.y + cs0 * off - sn0 * rk * 70, a: a0, t: -rk * .12, hit: new Set<number>(), seed: Math.random() * 9 }); } }
-      if (u.t >= u.dur) { BN.push({ x: P.x, y: P.y, t: 0, hit: [new Set<number>(), new Set<number>(), new Set<number>()] }); for (let k = 0; k < 12; k++) { const an = k / 12 * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 300, vy: Math.sin(an) * 300, life: 3.2, t: 0, tg: null, tr: [] as number[] }); } for (const e of E) { if (!e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 900 * 900) { hit(e, md() * 8, P.x, P.y, 300); rip(e, .006, 2); } } blast(P.x, P.y, 640, 0, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); AE.ult = 0; } } }
+  // ---- Midnight (ultimate): Soul Harvest Storm. Every soul on screen is ripped out at once, spirals up into a soul tornado above you, and slams down as one blast ----
+  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; AE.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 3, (u.dur - u.t) * 2.5), grow = Math.min(1, u.t / 1.2), slam = Math.max(0, (u.t - 3.5) / .35);
+    fx.gnd(P.x, P.y, 900, [0, 0, 0], .45 * env, 3, T * .05, 8, 0, .5); fx.gnd(P.x, P.y, 700 * (1 - .6 * slam), pal.mid, .08 * env, 0, 0, 0, 0, .6);
+    // the soul tornado: twelve helical arms of souls climb from a wide ring up to a glowing core above you
+    for (let a2 = 0; a2 < 12; a2++) { const pts: number[] = []; for (let j = 0; j <= 30; j++) { const w = j / 30, an = a2 / 12 * TAU + T * (3 + (a2 % 3)) + w * (5 + (a2 % 4)), rr = (430 * Math.pow(1 - w, 1.4) + 30) * (.85 + .15 * (a2 % 3)) * (1 - .55 * slam) * (.35 + .65 * grow); pts.push(P.x + Math.cos(an) * rr, 40 + 520 * Math.pow(w, 1.15) * (1 - slam) * grow, P.y + Math.sin(an) * rr); }
+      fx.rib(pts, 24, 2, pal.mid, .22 * env, 0, 1); fx.rib(pts, 12, 2, pal.core, .8 * env, 8, 1); fx.rib(pts, 3, 1, pal.hot, .9 * env, 0, 1); }
+    const rest = play && u.t < 3.5, near = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 950 * 950);
+    // the storm itself: a rotating black cloud deck, green lightning, wind streaks and flying debris
+    for (let q = 0; q < 5 * grow; q++) { const an = Math.random() * TAU, rr = 80 + Math.random() * 420; fx.p(P.x + Math.cos(an) * rr, 330 + Math.random() * 120, P.y + Math.sin(an) * rr, -Math.sin(an) * 260, 0, Math.cos(an) * 260, 1.2, 120 + Math.random() * 90, [0, .05, .02], 0, .5, 0, .5 * env); }   // dark storm cloud as soft smoke, no hard-edged plates
+    if (play && u.t < 3.5) { const wst = 28 * grow; for (let q = 0; q < wst; q++) { const an = Math.random() * TAU, rr = 120 + Math.random() * 520, ht = 10 + Math.random() * 420 * Math.min(1, rr / 560 + .2), sp = 780 + Math.random() * 500; fx.p(P.x + Math.cos(an) * rr, ht, P.y + Math.sin(an) * rr, -Math.sin(an) * sp, 20, Math.cos(an) * sp, .5, 7, Math.random() < .3 ? pal.hot : pal.core, 2, .4, 0, env); }
+      for (let q = 0; q < 6 * grow; q++) { const an = Math.random() * TAU, rr = 150 + Math.random() * 450; fx.p(P.x + Math.cos(an) * rr, 20 + Math.random() * 200, P.y + Math.sin(an) * rr, -Math.sin(an) * 420, 120 + Math.random() * 200, Math.cos(an) * 420, 1.1, 9, pal.core, 5 + Math.random() * .9, .6, 0, env); }
+      u.bl = (u.bl || 0) - dt; if (u.bl <= 0 && grow > .3) { u.bl = .06; const n2 = near.length ? near[(Math.random() * near.length) | 0] : null, tx = n2 ? n2.x : P.x + rnd(-500, 500), ty = n2 ? n2.y : P.y + rnd(-500, 500), cy = 440 * grow + 30, bp: number[] = [P.x + rnd(-40, 40), cy, P.y + rnd(-40, 40)];
+        for (let j = 1; j < 9; j++) { const w = j / 9; bp.push(P.x + (tx - P.x) * w + rnd(-70, 70) * (1 - w * .3), cy * (1 - w) + rnd(-20, 20), P.y + (ty - P.y) * w + rnd(-70, 70) * (1 - w * .3)); } bp.push(tx, 10, ty);
+        fx.rib(bp, 34, 8, pal.mid, .55, 0, 0); fx.rib(bp, 14, 4, pal.core, .95, 1, 0); fx.rib(bp, 4, 2, [3, 3, 3], 1, 1, 0); fx.p(tx, 18, ty, 0, 0, 0, .12, 120, pal.hot, 0, 0, 0, .8); gush(tx, ty, pal, 6, 280); if (n2 && Math.random() < .5) hit(n2, md() * 1.4, P.x, P.y, 80); if (Math.random() < .3) { V.flash = Math.max(V.flash, .12); V.shake = Math.max(V.shake, .3); } } }
+    fx.p(P.x, 500 * (1 - slam) * grow + 30, P.y, 0, 0, 0, .1, 140 * grow, pal.core, 0, 0, 0, .3 * env); fx.p(P.x, 500 * (1 - slam) * grow + 30, P.y, 0, 0, 0, .1, 90 * grow, pal.hot, 0, 0, 0, env); lens(P.x, P.y, 420, .18 * env);
+    let drawn = 0; for (const e of near) { if (rest && e.type < 4) e.hold = Math.max(e.hold || 0, .3); const rp = Math.min(1, u.t / 1.2);   // each enemy: its soul stands up out of it and streams to the tornado
+      if (u.t < 3.5) { if (drawn++ < 36) { const hh = 20 + 140 * rp, sw = Math.sin(T * 6 + e.id) * 30, st = [e.x, 6, e.y, e.x + sw, 90 * rp, e.y - sw, P.x + (e.x - P.x) * .45, 180 + 200 * rp, P.y + (e.y - P.y) * .45, P.x, 480 * grow + 30, P.y]; fx.rib(st, 8, 2, pal.mid, .45 * env, 0, 0); fx.rib(st, 3, 1, pal.core, .9 * env, 8, 0); }
+        if (Math.random() < .55) fx.p(e.x + rnd(-e.r, e.r), 20 + rnd(0, 60), e.y + rnd(-e.r, e.r), (P.x - e.x) * .4, rnd(120, 260), (P.y - e.y) * .4, 1, 9, Math.random() < .3 ? pal.hot : pal.core, 0, 1.2, 0, env); fx.p(e.x, e.r + 22 + 40 * rp, e.y, 0, 0, 0, .1, 30, pal.hot, 4, 0, 0, .8 * env); } }
+    if (play) { u.tk -= dt; if (u.tk <= 0 && u.t < 3.5) { u.tk = .28; for (const e of near) { hit(e, md() * 2.2 * (.5 + u.t / 3.5), P.x, P.y, 0); if (Math.random() < .35) soulWisp(e.x, e.y, .003); } snd.zap(); V.shake = Math.max(V.shake, .2); }
+      heal(.05 * dt);
+      if (u.t >= 3.5 && !u.slam) { u.slam = true; const pil = 1; void pil; for (let q = 0; q < 4; q++) addShock(P.x, P.y, 10 + q * 40, 900 + q * 200, 1, .5 - q * .08); V.shake = 1; V.flash = Math.max(V.flash, .7); lensPulse(P.x, P.y, 900, 1, .8, true); snd.boom(); }
+      if (u.slam && u.t >= u.dur - .05) { BN.push({ x: P.x, y: P.y, t: 0, hit: [new Set<number>(), new Set<number>(), new Set<number>()] }); for (let k = 0; k < 14; k++) { const an = k / 14 * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 320, vy: Math.sin(an) * 320, life: 3.2, t: 0, tg: null, tr: [] as number[] }); } for (const e of near) { hit(e, md() * 22, P.x, P.y, 320); rip(e, .006, 3); } blast(P.x, P.y, 700, 0, true); UL.splice(i, 1); AE.ult = 0; continue; } }
+    if (u.slam) { const k = Math.max(0, 1 - (u.t - 3.5) / .6), bm = [P.x, 0, P.y, P.x, 1000, P.y]; fx.rib(bm, 260 * k, 260 * k, pal.mid, .5 * k, 0, 0); fx.rib(bm, 120 * k, 120 * k, [0, 0, 0], .9 * k, 4, 0); fx.rib(bm, 36 * k, 36 * k, pal.hot, k, 0, 0); } }
   for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
   void sz;
 }

@@ -5,6 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, cdMul, cm1, cm2, sz } f
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, plasma, lens, shellFx, lensPulse, runeRing, spearV, spikes, blackHole, eclipse, chains, swordUp, ringBurst, gush, sigil, pop, trail, impact, tickImpact, splat } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -64,7 +65,7 @@ function primary(a: number) { infuse(1);
   snd.zap();
 }
 function special(dom = false) { if (!dom) infuse(2);
-  if (dom) use(8); else AB.sp = AB.spMax * cdm(); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
+  if (dom) use(8); else AB.sp = AB.spMax * cdm(); if (!dom && bigRmb('abyss', sd())) return; let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
   DM.push({ x: tx, y: ty, t: 0, dur: dom ? 5 : 3, R: (dom ? 300 : 190) * (dom ? 1 : sz(cm2())), dom, d: sd() * .35 * (dom ? 1 : cm2()), tk: 0, rt: 0, rain: false, big: false }); snd.boom();
 }
 export function startVoidUlt() {
@@ -100,7 +101,6 @@ export function tickVoid(dt: number) {
     if (AB.shD > 0) { AB.shD -= dt; if (AB.shD <= 0) AB.shards = 0; }
     for (const e of E) { if (e.dead) continue; if (e.chain > 0) e.chain -= dt; }
   }
-  if (SPR.length) lens(SPR[0].tx, SPR[0].ty, 150, .5); // distortion where the spears converge
   // spears: form in the air, then converge and fly
   for (let i = SPR.length - 1; i >= 0; i--) { const s = SPR[i]; if (play) s.t += dt;
     if (s.t < s.form) { const u = s.t / s.form; spearV(s.x, s.y, s.a0, (s.big ? 210 : 90) * u, pal, u, 38 + Math.sin(T * 8 + i) * 3); if (Math.random() < .4) fx.p(s.x, 38, s.y, rnd(-30, 30), 20, rnd(-30, 30), .35, 7, pal.hot, 2, 1.5); continue; }
@@ -108,6 +108,7 @@ export function tickVoid(dt: number) {
     if (play) { s.x += Math.cos(s.a) * s.spd * dt; s.y += Math.sin(s.a) * s.spd * dt; s.life -= dt;
       for (const e of E) { if (e.dead || s.hit.has(e.id)) continue; const dx = e.x - s.x, dy = e.y - s.y, rr = e.r + (s.big ? 36 : 14); if (dx * dx + dy * dy < rr * rr) { s.hit.add(e.id); hit(e, s.d, s.x - Math.cos(s.a) * 50, s.y - Math.sin(s.a) * 50, 120, true); pop(e.x, e.y, s.big ? 44 : 28, pal, .25); snd.hit(); } } }
     spearV(s.x, s.y, s.a, s.big ? 270 : 115, pal, Math.min(1, s.life * 5), 24);
+    lens(s.x - Math.cos(s.a) * 40, s.y - Math.sin(s.a) * 40, s.big ? 150 : 82, .32 * Math.min(1, s.life * 5));   // the space warp rides on each spear in flight, not at the click point
     plasma(s.x - Math.cos(s.a) * 190, 24, s.y - Math.sin(s.a) * 190, s.x, 24, s.y, 7, pal, Math.min(1, s.life * 5), 10, 0); if (Math.random() < .5) fx.p(s.x, 24, s.y, rnd(-50, 50), rnd(0, 60), rnd(-50, 50), .6, 14, pal.hot, 4, 0, 0, 1);
     if (s.life <= 0) { SPR.splice(i, 1); } }
   // ground eruptions
@@ -122,7 +123,7 @@ export function tickVoid(dt: number) {
   // black holes / domains
   for (let i = DM.length - 1; i >= 0; i--) { const q = DM[i]; if (play) q.t += dt; if (q.follow) { q.x = P.x; q.y = P.y; }
     const grow = 1 - Math.pow(1 - Math.min(1, q.t / .45), 3), shrink = Math.min(1, Math.max(0, (q.dur - q.t) / .5)), R = q.R * grow * (q.dom ? 1 : shrink);
-    if (q.dom) eclipse(q.x, q.y, R * shrink, 1, pal, T); else blackHole(q.x, q.y, R, pal, T);
+    if (q.dom) eclipse(q.x, q.y, R * shrink, 1, pal, T); else { const a0 = fx.am; fx.am = a0 * .62; blackHole(q.x, q.y, R, pal, T); fx.am = a0; }   /* RMB black hole drawn dimmer: it was too bright */
     if (q.big) { const Rr = R * shrink, fa = Math.min(1, q.t * 2) * Math.min(1, (q.dur - q.t) * 2); runeRing(q.x, q.y, Rr * .55, .45 * fa, pal, T, 10, 4);
       for (let i = 0; i < 18; i++) { const an = i / 18 * TAU + T * .12, L1 = Rr * (.1 + .09 * Math.sin(T * 2 + i * 1.7)); fx.rib([q.x + Math.cos(an) * Rr * .98, 6, q.y + Math.sin(an) * Rr * .98, q.x + Math.cos(an) * (Rr + L1), 6, q.y + Math.sin(an) * (Rr + L1)], 14, 1, pal.core, .8 * fa, 0, 0); }
       for (let k = 0; k < 3; k++) { const a0 = T * .5 + k * 2.1, pts: number[] = []; for (let i = 0; i <= 16; i++) { const an = a0 + i / 16 * .9, rr = Rr * (1.0 + .02 * Math.sin(i + T * 6)) + (Math.random() - .5) * 14; pts.push(q.x + Math.cos(an) * rr, 8, q.y + Math.sin(an) * rr); } fx.rib(pts, 12, 3, pal.core, .9 * fa, 8, 1); }

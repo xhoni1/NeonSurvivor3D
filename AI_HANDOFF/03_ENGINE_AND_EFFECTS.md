@@ -19,7 +19,7 @@
 5. **Dash/block**: `FREE` slot lists per power module; `G.blockSlot` set by each `take…()`; `main.ts` E key pushes it into `G.cast`.
 
 ## Changes made in v0.31 (engine level)
-- New shared helpers in `vfx.ts`: `constellation(pts, pal, a, t, closed)` (twinkling stars joined by thin gold ribbons), `accretion(x, y, R, pal, a, t)` (black hole disc: lens, haze, slanted rings, spiral arms, photon ring, inward streaks), `ghost(x, y, h, hd, env, t, pal, sc)` (hooded ribbon ghost with gold eyes), `clockFace(x, y, R, pal, a, t, ang)` (ground clock with ticks and hands), `soulWisp(x, y, healFrac)` + `tickWisps(dt, tx, ty)` (soul flames that fly to the caster and return healing).
+- New shared helpers in `vfx.ts`: `constellation(pts, pal, a, t, closed)` (twinkling stars joined by thin gold ribbons), `accretion(x, y, R, pal, a, t)` (black hole disc: lens, haze, slanted rings, spiral arms, photon ring, inward streaks), `specter(x, y, h, hd, env, t, pal, sc)` (NOT `ghost`, which is the older Space Law clone helper) (hooded ribbon ghost with gold eyes), `clockFace(x, y, R, pal, a, t, ang)` (ground clock with ticks and hands), `soulWisp(x, y, healFrac)` + `tickWisps(dt, tx, ty)` (soul flames that fly to the caster and return healing).
 - `hurt()` in `core.ts` multiplies damage by `G.infDmg` (infusion stacking).
 - `fuse.ts`: `syncInf()`, `infAm()` (infusion dimming), `fuseHold`/`tickFuse` wrap their inner functions to scale `fx.am`.
 - `post.frag.glsl`: colour-preserving highlight shoulder before `aces`; `scene.ts` bloom base 0.3.

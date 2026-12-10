@@ -7,6 +7,7 @@ import { swordSlots } from './sword';
 import { voidSlots } from './abyss';
 import { spaceSlots } from './space';
 import { dustSlots } from './dust';
+import { tickRmbx, clearRmbx } from './rmbx';
 import { aAbsorb, AE, AETH, ASTAGES, takeAeth, evolveAeth, resetAeth, keepAeth, tickAeth, aethSlots } from './aethora';
 import { mAbsorb, MI, MIA, MSTAGES, takeMia, evolveMia, resetMia, keepMia, tickMia, miaSlots } from './mia';
 import { shrineSlots, SHR, SHRINE, SHSTAGES, takeShrine, evolveShrine, resetShrine, keepShrine, tickShrine, shAbsorb } from './shrine';
@@ -40,7 +41,7 @@ export function recalc() {
   P.cd = 1.6 * Math.pow(.92, g('haste')); P.vamp = .35 * g('vamp'); P.arm = Math.pow(.9, g('arm'));
 }
 function fullReset(keepTime: boolean) { clearTfx();
-  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
+  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearRmbx(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
   if (!keepTime) G.ult = -1; G.ultAsked = true; G.charge = 0; G.pend = 0; G.spawnT = 0; G.eliteT = 25; G.bossT = 120; if (!keepTime) { G.time = 0; G.kills = 0; }
 }
 export function newRun() { G.sandbox = false; { const sb = document.getElementById('sb'); if (sb) sb.style.display = 'none'; } fullReset(false); G.state = 'play'; G.pend = 0; startPick(1); }
@@ -199,7 +200,7 @@ export function update(dt: number, rdt: number) {
   }
   { const play = G.state === 'play' && dt > 0; G.fire1 = G.fb1 > 0; G.spReq = G.fb2 > 0; G.fb1 -= dt; G.fb2 -= dt; if (play && !G.auto) { if (G.mdown) G.c1 = Math.min(3, G.c1 + dt); if (G.rdown) G.c2 = Math.min(1.5, G.c2 + dt); } }
   { let ta = G.aim; if (G.auto) { const n = nearest(P.x, P.y, 650); if (n) ta = { x: n.x, y: n.y }; } G.tgt = ta; }
-  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
+  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); tickRmbx(dt, C.on ? 'claws' : S.on ? 'sword' : AB.on ? 'abyss' : SP.on ? 'space' : D.on ? 'dust' : SHR.on ? 'shrine' : ''); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
   if (G.sandbox) { const T = performance.now() * .001; fx.gnd(0, 0, 1100, [.5, .45, 1.2], .35, 1, 1, 0, 0, .3); void T; }
   // player ground glow
   fx.gnd(P.x, P.y, 34, [.15, .4, .7], .4, 0, 0, 0, 0, 1.2);
@@ -217,7 +218,7 @@ function blankTick(dt: number) {
   if (G.mdown && G.c1 > .25) fuseHold(dt, ang, aim, 1);
 }
 export function sbPower(id: string) {
-  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearUlts(); G.qn = 0;
+  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearRmbx(); clearUlts(); G.qn = 0;
   if (id === 'none') { G.pal = PAL.frost; G.mainCol = 0xdfe6ff; G.tint = makeTint(PAL.frost); G.sbPow = 'none'; E.length = 0; return; }
   const M: any = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine], mia: [takeMia, evolveMia, MIA, PAL.mia], aethora: [takeAeth, evolveAeth, AETH, PAL.aethora] };
   const m = M[id]; m[0](); for (let i = 0; i < 7; i++) m[1](); setMain(m[2].c, m[3]); G.sbPow = id; E.length = 0;

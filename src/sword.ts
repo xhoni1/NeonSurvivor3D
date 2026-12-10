@@ -5,6 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, crescent, sword, swordUp, spikes, ringBurst, gush, sigil, pop, beam, trail, impact, tickImpact, splat, lensPulse, lens, shellFx, runeRing, plasma } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -59,7 +60,7 @@ function primary(a: number) { infuse(1);
   snd.zap();
 }
 function special() { infuse(2);
-  S.sp = S.spMax * cdm(); lensPulse(AP.x, AP.y, 240, .8, .7); const m = cm2(); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
+  S.sp = S.spMax * cdm(); if (bigRmb('sword', sd())) return; lensPulse(AP.x, AP.y, 240, .8, .7); const m = cm2(); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
   const n = 1;
   for (let k = 0; k < n; k++) BC.push({ x: tx + (k ? rnd(-140, 140) : 0), y: ty + (k ? rnd(-140, 140) : 0), t: -k * .16, fall: .45, dur: 3.2, R: (k ? 150 : 200) * sz(m), d: sd() * (k ? 1.8 : 3) * m, landed: false, tk: 0, s: Math.random() * 9, k: 1 });
   snd.boom();

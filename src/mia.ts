@@ -26,9 +26,9 @@ export const MSTAGES = [ // index = slot-1
 const KCD = [0, .55, .6, 4, 7, 3, 10, 8, 12, 15];
 const FREE = [5, 6];   // dash and block are unlocked from the start
 export const MI: any = { on: false, st: 0, mast: 0, cd: 0, sp: 0, k: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], mx: [0, .55, .6, 4, 7, 3, 10, 8, 12, 15], ult: 0, sh: 0, shT: 0, abs: 0 };
-const OR: any[] = [], BH: any[] = [], NV: any[] = [], UL: any[] = [], MT: any[] = [], CL: any[] = [], CLN: any[] = [], DR: any[] = [], PH: any[] = [], DV: any[] = [], FD: any[] = [];
+const OR: any[] = [], BH: any[] = [], NV: any[] = [], UL: any[] = [], MT: any[] = [], CL: any[] = [], CLN: any[] = [], DR: any[] = [], PH: any[] = [], DV: any[] = [], FD: any[] = [], TR: any[] = [];
 
-function soft() { MI.cd = MI.sp = MI.ult = MI.sh = MI.shT = MI.abs = 0; for (let i = 0; i < 10; i++) MI.k[i] = 0; OR.length = BH.length = NV.length = UL.length = MT.length = CL.length = CLN.length = DR.length = PH.length = DV.length = FD.length = 0; }
+function soft() { MI.cd = MI.sp = MI.ult = MI.sh = MI.shT = MI.abs = 0; for (let i = 0; i < 10; i++) MI.k[i] = 0; OR.length = BH.length = NV.length = UL.length = MT.length = CL.length = CLN.length = DR.length = PH.length = DV.length = FD.length = TR.length = 0; }
 export function resetMia() { MI.on = false; MI.st = 0; MI.mast = 0; soft(); }
 export function keepMia() { if (MI.on) soft(); }
 export function takeMia() { MI.on = true; MI.st = 2; soft(); while (FREE.includes(MI.st + 1)) MI.st++; G.blockSlot = 6; }
@@ -90,7 +90,10 @@ export function tickMia(dt: number) {
     MI.cd -= dt; MI.sp -= dt;
     if ((G.fire1 || pr(1) || G.auto) && MI.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 640)) { MI.cd = .55 * cdm(); infuse(1); techFx('mia', 1, AP); const m = cm1(); OR.push({ x: P.x + c * 30, y: P.y + s * 30, vx: c * 640, vy: s * 640, a: ang, life: .95, t: 0, d: md() * 1.5 * m, R: 26 * sz(m), hit: new Set<number>(), seed: Math.random() * 9, tr: [] as number[] }); snd.zap(); } }
     hold('mia', dt, pal, ang, md(), AP);
-    if ((G.spReq || pr(2)) && MI.sp <= 0) { MI.sp = .6 * cdm(); infuse(2); const m = cm2(), q = aimPt(520); BH.push({ x: q.x, y: q.y, t: 0, dur: 2.6 + .5 * m, R: 165 * sz(m), tk: 0, m, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 260, .6, .8); snd.boom(); }
+    if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(520), R = 40 + 120 * k, pts: number[] = [];   // charging the Galactic Triad: three tiny dark suns gather and spin around the cursor
+      for (let a = 0; a < 3; a++) { const an = T * (3 + 4 * k) + a / 3 * TAU, rr = 150 * (1 - .5 * k) + 20; fx.gnd(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr * .8, 10 + 14 * k, [0, 0, 0], .95, 3, 0, a, 0, 22); fx.gnd(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr * .8, 20 + 18 * k, pal.core, .6, 1, .3, 0, 0, 1.3); pts.push(q.x + Math.cos(an) * rr, 24, q.y + Math.sin(an) * rr * .8); }
+      constellation(pts, pal, .5 + .5 * k, T, true); fx.gnd(q.x, q.y, R * 1.6, pal.mid, .25 + .2 * k, 0, 0, 0, 0, .7); lens(q.x, q.y, R * 2.2, .35 * k); }
+    if ((G.spReq || pr(2)) && MI.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; MI.sp = (big ? 1.4 : .6) * cdm(); infuse(2); const m = cm2(), q = aimPt(520); (big ? TR : BH).push({ x: q.x, y: q.y, t: 0, dur: 2.6 + .5 * m, R: 165 * sz(m), tk: 0, m, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 260, .6, .8); snd.boom(); }
     { const m = Math.max(MI.cd, MI.sp); MI.cd = MI.sp = m; }
     for (let i = 3; i < 10; i++) MI.k[i] -= dt; if (MI.shT > 0) { MI.shT -= dt; if (MI.shT <= 0 && MI.abs > 0) wardBurst(); }
     if (pr(3) && rdy(3)) { use(3); CL.push({ x: P.x, y: P.y, a: ang, t: 0, L: 640, done: false }); snd.zap(); }
@@ -123,6 +126,13 @@ export function tickMia(dt: number) {
         const pull = (e.type >= 4 ? 70 : 300) * (1 - .35 * d / (b.R * 1.9)); e.x += dx / d * pull * dt; e.y += dy / d * pull * dt; if (tick && d < b.R + e.r) hit(e, md() * .55, b.x, b.y, 0);
         if (n++ < 9 && g > .6) { const th = [b.x, 18, b.y, (b.x + e.x) / 2 + Math.sin(T * 4 + n) * 10, 24, (b.y + e.y) / 2 + Math.cos(T * 4 + n) * 10, e.x, 18, e.y]; fx.rib(th, 6, 6, pal.mid, .3 * al, 0, 0); fx.rib(th, 1.8, 1.8, pal.hot, .75 * al, 0, 0); fx.p(e.x, 20, e.y, 0, 0, 0, .1, 22, pal.hot, 4, 0, 0, al); } }
       if (b.t >= b.dur) { blast(b.x, b.y, b.R * 1.3, md() * 5 * b.m, true); lensPulse(b.x, b.y, b.R * 2.4, 1, .6, true); for (let q = 0; q < 20; q++) { const an = Math.random() * TAU, sp = 200 + Math.random() * 360; fx.p(b.x, 14, b.y, Math.cos(an) * sp, 20 + Math.random() * 80, Math.sin(an) * sp, .6, 8, pal.hot, 2, 1.8, 0, 1); } BH.splice(i, 1); } } }
+  // ---- Galactic Triad (charged RMB): three black holes orbit a common point, spiral inward and merge into one huge collapse ----
+  for (let i = TR.length - 1; i >= 0; i--) { const b = TR[i]; if (play) b.t += dt; const u = Math.min(1, b.t / b.dur), g = Math.min(1, b.t / .5), al = Math.min(1, b.t * 4, (b.dur - b.t) * 3 + .3), rr = b.R * 1.15 * (1 - .92 * u * u), ra = T * 2 + u * u * 14, pts: number[] = [];
+    for (let h = 0; h < 3; h++) { const an = ra + h / 3 * TAU, hx = b.x + Math.cos(an) * rr, hy = b.y + Math.sin(an) * rr * .85; accretion(hx, hy, b.R * (.55 + .25 * u) * g, pal, al, T + h); pts.push(hx, 24, hy);
+      const tl: number[] = []; for (let j = 8; j >= 0; j--) { const a2 = an - j * .12, r2 = b.R * 1.15 * (1 - .92 * Math.max(0, u - j * .01) ** 2); tl.push(b.x + Math.cos(a2) * r2, 22, b.y + Math.sin(a2) * r2 * .85); } fx.rib(tl, 1, 30, pal.mid, .45 * al, 0, 0); fx.rib(tl, 1, 12, [0, 0, 0], .9 * al, 4, 0); }
+    constellation(pts, pal, al, T, true); fx.gnd(b.x, b.y, b.R * 1.6, pal.mid, .2 * al, 0, 0, 0, 0, .7); lens(b.x, b.y, b.R * 2.6, (.3 + .5 * u) * al);
+    if (play) { b.tk -= dt; const tick = b.tk <= 0; if (tick) b.tk = .3; for (const e of E) { if (e.dead) continue; const dx = b.x - e.x, dy = b.y - e.y, d2 = dx * dx + dy * dy; if (d2 > (b.R * 2.4 + e.r) ** 2) continue; const d = Math.sqrt(d2) || 1; const pull = (e.type >= 4 ? 90 : 380) * (.4 + .9 * u); e.x += dx / d * pull * dt; e.y += dy / d * pull * dt; if (tick && d < b.R * 1.2 + e.r) hit(e, md() * .7, b.x, b.y, 0); }
+      if (b.t >= b.dur) { blast(b.x, b.y, b.R * 1.7, md() * 8 * b.m, true); lensPulse(b.x, b.y, b.R * 3.4, 1, .8, true); addShock(b.x, b.y, 10, b.R * 5, 1, .6); V.flash = Math.max(V.flash, .4); for (let q = 0; q < 34; q++) { const an = Math.random() * TAU, sp = 220 + Math.random() * 460; fx.p(b.x, 14, b.y, Math.cos(an) * sp, 20 + Math.random() * 120, Math.sin(an) * sp, .8, 9, pal.hot, 2, 1.6, 0, 1); } TR.splice(i, 1); } } }
   // ---- fading constellations (Dimensional Step trail) ----
   for (let i = FD.length - 1; i >= 0; i--) { const f = FD[i]; if (play) f.t += dt; const al = 1 - f.t / f.dur; if (al <= 0) { FD.splice(i, 1); continue; } constellation(f.pts, pal, al, T, false); }
   // ---- Constellation Lance: seven stars light up one by one, threads join them, then a beam strikes through the whole line ----
@@ -182,14 +192,14 @@ export function tickMia(dt: number) {
   for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; MI.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 2.5, (u.dur - u.t) * 2);
     fx.gnd(P.x, P.y, 80, [0, 0, 0], .95 * env, 3, 0, 4, 0, 150); const cr: number[] = []; for (let j = 0; j <= 40; j++) { const an = j / 40 * TAU + T * .8; cr.push(P.x + Math.cos(an) * 86, 150 + Math.sin(an) * 12, P.y + Math.sin(an) * 86 * .6); } fx.rib(cr, 14, 14, pal.core, .8 * env, 8, 0); fx.rib(cr, 4, 4, pal.hot, env, 0, 0); fx.rib(cr, 36, 36, pal.mid, .35 * env, 0, 0);
     fx.gnd(P.x, P.y, 210, pal.mid, .3 * env, 0, 0, 0, 0, .8); sigil(P.x, P.y, 190, pal, .5 * env, 9, T * .4); runeRing(P.x, P.y, 160, .4 * env, pal, T, 10, 6); lens(P.x, P.y, 300, .3 * env, true);
-    if (play) { u.dr -= dt; if (u.dr <= 0 && u.t < u.dur - 1.2) { u.dr = 2.6; const tg = nearest(P.x, P.y, 700), a0 = tg ? Math.atan2(tg.y - P.y, tg.x - P.x) : Math.random() * TAU; DR.push({ x0: P.x, y0: P.y, a: a0, t: 0, dur: .95, L: 820, hit: new Set<number>(), seed: Math.random() * 9, end: false }); }
+    if (play) { u.dr -= dt; if (u.dr <= 0 && u.t < u.dur - 1.2) { u.dr = 1.5; const tg = nearest(P.x, P.y, 700), a0 = tg ? Math.atan2(tg.y - P.y, tg.x - P.x) : Math.random() * TAU; DR.push({ x0: P.x, y0: P.y, a: a0, t: 0, dur: .95, L: 820, hit: new Set<number>(), seed: Math.random() * 9, end: false }); }
       if (!u.ph && u.t > 5) { u.ph = true; const tg = nearest(P.x, P.y, 700) || { x: P.x + 200, y: P.y }; PH.push({ sx: P.x, sy: P.y, tx: tg.x, ty: tg.y, t: 0, done: false, hd: Math.atan2(tg.y - P.y, tg.x - P.x) }); }
-      u.mt -= dt; if (u.mt <= 0 && u.t < u.dur - .6) { u.mt = .2; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 650 * 650); const e = tg.length ? tg[(Math.random() * tg.length) | 0] : null; MT.push({ x: e ? e.x : P.x + rnd(-300, 300), y: e ? e.y : P.y + rnd(-300, 300), t: 0, done: false }); }
-      P.hp = Math.min(P.mhp, P.hp + P.mhp * .02 * dt);
-      if (u.t >= u.dur) { blast(P.x, P.y, 620, md() * 9, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); MI.ult = 0; MT.length = 0; } } }
+      u.mt -= dt; if (u.mt <= 0 && u.t < u.dur - .6) { u.mt = .11; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 650 * 650); const e = tg.length ? tg[(Math.random() * tg.length) | 0] : null; MT.push({ x: e ? e.x : P.x + rnd(-300, 300), y: e ? e.y : P.y + rnd(-300, 300), t: 0, done: false }); }
+      P.hp = Math.min(P.mhp, P.hp + P.mhp * .04 * dt); u.bh = (u.bh ?? 1) - dt; if (u.bh <= 0 && u.t < u.dur - 2) { u.bh = 2.4; const bt = nearest(P.x, P.y, 650); if (bt) { BH.push({ x: bt.x, y: bt.y, t: 0, dur: 2.2, R: 200, tk: 0, m: 1.6, seed: Math.random() * 9 }); lensPulse(bt.x, bt.y, 300, .6, .6); } }
+      if (u.t >= u.dur) { blast(P.x, P.y, 780, md() * 16, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); MI.ult = 0; MT.length = 0; } } }
   for (let i = MT.length - 1; i >= 0; i--) { const m = MT[i]; if (play) m.t += dt; const k = Math.min(1, m.t / .45);
     if (m.t < .45) { fx.gnd(m.x, m.y, 70 - 20 * k, pal.core, .9, 1, m.t, 0, 0, 1.3); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 5, 16, pal.core, .85, 0, 0); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 3, 6, pal.hot, 1, 0, 0); }
-    else if (play && !m.done) { m.done = true; blast(m.x, m.y, 115, md() * 3.2); MT.splice(i, 1); } }
+    else if (play && !m.done) { m.done = true; blast(m.x, m.y, 140, md() * 4.6); MT.splice(i, 1); } }
   for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
   void shellFx;
 }

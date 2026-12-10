@@ -131,7 +131,7 @@ export function accretion(x: number, y: number, R: number, pal: Pal, a = 1, t = 
 }
 
 /** A ghost: hooded silhouette with a black body and green edge, hollow gold eyes, reaching arms and a tail of wisps. hd = heading, h = head height. */
-export function ghost(x: number, y: number, h: number, hd: number, env: number, t: number, pal: Pal, sc = 1) {
+export function specter(x: number, y: number, h: number, hd: number, env: number, t: number, pal: Pal, sc = 1) {
   const f = fx(), fc = Math.cos(hd), fs = Math.sin(hd), pc = -fs, ps = fc, body: number[] = [];
   for (let j = 0; j <= 7; j++) { const u = j / 7, sw = Math.sin(t * 4 + u * 5) * 11 * u * sc; body.push(x - fc * u * 70 * sc + pc * sw, h * (1 - u * .86), y - fs * u * 70 * sc + ps * sw); }
   f.rib(body, 56 * sc, 4, pal.mid, .4 * env, 0, 0); f.rib(body, 36 * sc, 2, [0, 0, 0], .95 * env, 4, 0); f.rib(body, 6 * sc, 1, pal.core, .75 * env, 0, 0);

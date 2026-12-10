@@ -5,6 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, cdMul, cm1, cm2, sz } f
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, shell, shellFx, runeRing, cosmicEye, galaxy, grid, portal, rift, constellation, ghost, ringBurst, gush, sigil, pop, impact, tickImpact } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -61,7 +62,7 @@ export function tickSpace(dt: number) {
     SP.cd -= dt; SP.sp -= dt; SP.bar -= dt; SP.clone -= dt; for (let i = 3; i < 10; i++) SP.k[i] -= dt;
     if ((G.fire1 || pr(1) || G.auto) && SP.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 600)) { SP.cd = .5 * cdm(); infuse(1); riftCast(P.x, P.y, ang, 430 * sz(cm1()), sd() * cm1()); snd.zap(); } }
     hold('space', dt, pal, ang, sd(), AP);
-    if ((G.spReq || pr(2)) && SP.sp <= 0) { SP.sp = .5 * cdm(); infuse(2); const q = aimPt(520); GX.push({ x: q.x, y: q.y, t: 0, dur: 2.6, R: 230 * sz(cm2()), d: sd() * .4 * cm2(), tk: 0 }); snd.boom(); }
+    if ((G.spReq || pr(2)) && SP.sp <= 0) { SP.sp = .5 * cdm(); infuse(2); const q = aimPt(520); (bigRmb('space', sd()) ? [] : GX).push({ x: q.x, y: q.y, t: 0, dur: 2.6, R: 230 * sz(cm2()), d: sd() * .4 * cm2(), tk: 0 }); snd.boom(); }
     { const m = Math.max(SP.cd, SP.sp); SP.cd = SP.sp = m; }
     if (pr(3) && rdy(3)) { use(3); SP.bar = 6; snd.boom(); }
     if (pr(4) && rdy(4)) { use(4); const q = aimPt(500); LK.push({ x: q.x, y: q.y, t: 0, dur: 3, R: 260 }); snd.boom(); }

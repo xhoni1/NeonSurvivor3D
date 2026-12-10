@@ -5,6 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, crescent, lance, spikes, splat, tickStains, clearStains, ringBurst, gush, dome, shellFx, lensPulse, mark, stroke, beam, trail, sigil, pop, impact, wings } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -56,7 +57,7 @@ function zapLine(x1: number, y1: number, x2: number, y2: number, w = 13) { BZ.pu
 
 function lanceCast(a: number) { use(1); const m = cm1(), z = sz(m); LN.push({ x: P.x, y: P.y, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, a, d: bd() * m, life: .55, hit: new Set<number>(), len: 150 * z, w: 16 * z }); pop(P.x + Math.cos(a) * 34, P.y + Math.sin(a) * 34, 24, pal, .22); snd.zap(); }
 function burst() {
-  use(2); pay(.07); const m = cm2(), R = 190 * sz(m), d = bd() * 3.2 * m; NV.push({ x: P.x, y: P.y, R, t: 0, dur: .55, s: Math.random() * 9 });
+  use(2); pay(.07); if (bigRmb('claws', bd())) return; const m = cm2(), R = 190 * sz(m), d = bd() * 3.2 * m; NV.push({ x: P.x, y: P.y, R, t: 0, dur: .55, s: Math.random() * 9 });
   for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, d, P.x, P.y, 320, true); }
   addShock(P.x, P.y, 10, 620, 1.1, .5); lensPulse(P.x, P.y, R * 1.5, .9, .6, true); shellFx(P.x, P.y, R * .85, pal, 1.1, 1); V.shake = Math.max(V.shake, .6); gush(P.x, P.y, pal, 34, 380); splat(P.x, P.y, R * .8, pal); snd.boom(); impact(P.x, P.y, .08, pal);
 }

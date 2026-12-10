@@ -3,10 +3,15 @@ const $ = (id: string) => document.getElementById(id)!;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
   { v: '0.31', d: '10 Dec', items: [
+    ['CHANGED', 'Void Sovereign RMB black hole is dimmer; the charged RMB (Abyssal Maw) now has a real black-hole core, dimmer glow, chain links and a darker eruption.'],
+    ['FIXED', 'Void Sovereign LMB: the space distortion now rides on the spears instead of sitting where you click.'],
+    ['NEW', 'Special charged RMB (hold RMB, release) for every older power: Claws Crimson Coronation, Esperanza Dawn Rain, Void Sovereign Abyssal Maw, Space Law Dimensional Fold, Dust Cube Storm, Shrine Dismantle Storm.'],
+    ['CHANGED', 'Stronger ultimates for Mia (Beyond All: faster meteors, bigger hits, black holes, double dragons) and Aethora (Midnight: faster tolls, bigger damage, more thralls).'],
+    ['NEW', 'Mia: hold RMB and release for the Galactic Triad: three black holes orbit, spiral inward and merge into one huge collapse.'],
     ['FIXED', 'Esperanza, Space Law, Void Sovereign and Dust Release colours are less white: icy blue, violet, blue and amber instead of near-white.'],
     ['FIXED', 'Mixed infusions no longer blow the screen out: each infusion draws dimmer the more you carry, and very bright stacked effects now roll off smoothly.'],
     ['CHANGED', 'Infusions now stack damage: every infusion level adds +18% to all your damage, on top of their effects.'],
-    ['NEW', 'Power: Aethora, Soul Manipulation (Soul Grasp, Spirit Bind with a charged Soul Harvest, Life Drain, Soul Shield, Soul Walk, Restless Legion, Hourglass Stasis, Wailing Banshee, Reaping, and the Midnight ultimate).'],
+    ['NEW', 'Power: Aethora, Soul Manipulation (Soul Grasp, Spirit Bind with a charged Soul Harvest, Life Drain, Soul Shield, Soul Walk, Restless Legion, Hourglass Stasis, Wailing Banshee, Reaping, and the Midnight ultimate: Soul Harvest Storm).'],
     ['NEW', 'Power: Mia, the Cosmic Enchantress with 9 techniques: Void Orb, Black Hole, Constellation Lance, Void Illusions, Dimensional Step (dash), Energy Absorption (block), Void Dragon, Shadow Phoenix, Star Devourer, and the Beyond All ultimate.'],
   ] },
   { v: '0.30', d: '10 Dec', items: [

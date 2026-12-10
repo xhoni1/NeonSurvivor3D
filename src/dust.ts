@@ -5,6 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, cdMul, cm1, cm2, sz } f
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { bigRmb } from './rmbx';
 import { PAL, cube, lance, dome, ringBurst, gush, sigil, pop, impact, tickImpact, stroke, lensPulse } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -61,7 +62,7 @@ export function tickDust(dt: number) {
     D.cd -= dt; D.sp -= dt; D.bar -= dt; for (let i = 3; i < 10; i++) D.k[i] -= dt;
     if ((G.fire1 || pr(1) || G.auto) && D.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 600)) { D.cd = .55 * cdm(); infuse(1); LN.push({ x: P.x, y: P.y, a: ang, vx: Math.cos(ang) * 1100, vy: Math.sin(ang) * 1100, life: .5, d: sd() * 1.5 * cm1(), hit: new Set<number>() }); snd.zap(); } }
     hold('dust', dt, pal, ang, sd(), AP);
-    if ((G.spReq || pr(2)) && D.sp <= 0) { D.sp = .55 * cdm(); infuse(2); const q = aimPt(520); lensPulse(q.x, q.y, 220, .8, .9); CB.push({ x: q.x, y: q.y, t: 0, dur: 2.4, R: 150 * sz(cm2()), tk: 0, m: cm2() }); snd.boom(); }
+    if ((G.spReq || pr(2)) && D.sp <= 0) { D.sp = .55 * cdm(); infuse(2); const q = aimPt(520); lensPulse(q.x, q.y, 220, .8, .9); (bigRmb('dust', sd()) ? [] : CB).push({ x: q.x, y: q.y, t: 0, dur: 2.4, R: 150 * sz(cm2()), tk: 0, m: cm2() }); snd.boom(); }
     { const m = Math.max(D.cd, D.sp); D.cd = D.sp = m; }
     if (pr(3) && rdy(3)) { use(3); for (let k = -2; k <= 2; k++) { const a = ang + k * .17; SPH.push({ x: P.x, y: P.y, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, life: .5, d: sd() * .7, micro: true, hit: new Set<number>() }); } snd.zap(); }
     if (pr(4) && rdy(4)) { use(4); const q = aimPt(500); const cs: any[] = [{ x: q.x, y: q.y }]; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; cs.push({ x: q.x + Math.cos(a) * 120, y: q.y + Math.sin(a) * 120 }); } FR.push({ cs, t: 0, fuse: .9 }); snd.boom(); }
