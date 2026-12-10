@@ -10,7 +10,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
 const THREE_VER = process.argv[2] || '0.187.0';
 
-const order = ['core', 'audio', 'ui', 'fx', 'vfx', 'scene', 'fuse', 'tfx', 'weapons', 'holds', 'rmbx', 'claws', 'sword', 'abyss', 'space', 'dust', 'shrine', 'mia', 'aethora', 'ults', 'game', 'sandbox', 'main'];
+const order = ['core', 'audio', 'ui', 'fx', 'vfx', 'anim', 'scene', 'gdfx', 'sig', 'fuse', 'tfx', 'weapons', 'holds', 'rmbx', 'claws', 'sword', 'abyss', 'space', 'dust', 'shrine', 'mia', 'aethora', 'reaper', 'paragon', 'nullstar', 'ults', 'game', 'sandbox', 'main'];
+const gdDir = path.join(src, 'vendor', 'gdfx'); const gdfx = {};
+for (const f of fs.existsSync(gdDir) ? fs.readdirSync(gdDir) : []) if (f.endsWith('.js')) gdfx[f.slice(0, -3)] = fs.readFileSync(path.join(gdDir, f), 'utf8');
+const gdfxJson = JSON.stringify(gdfx).replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--');
 const threeImports = new Set();
 let body = '';
 
@@ -56,6 +59,7 @@ const html = css.replace(
 <script type="module">
 ${[...threeImports].join('\n')}
 const __m = {};
+globalThis.__GDFX = ${gdfxJson};
 ${body}
 </script>`
 );

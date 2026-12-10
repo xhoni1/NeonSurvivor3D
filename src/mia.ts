@@ -6,6 +6,9 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { spawnGd, preloadGd } from './gdfx';
+import { sigImpact, sigGash } from './sig';
+import { animPose, animKick, animZoom, animStop } from './anim';
 import { PAL, ringBurst, gush, sigil, pop, lens, lensPulse, shellFx, runeRing, constellation, accretion } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
@@ -31,7 +34,7 @@ const OR: any[] = [], BH: any[] = [], NV: any[] = [], UL: any[] = [], MT: any[] 
 function soft() { MI.cd = MI.sp = MI.ult = MI.sh = MI.shT = MI.abs = 0; for (let i = 0; i < 10; i++) MI.k[i] = 0; OR.length = BH.length = NV.length = UL.length = MT.length = CL.length = CLN.length = DR.length = PH.length = DV.length = FD.length = TR.length = 0; }
 export function resetMia() { MI.on = false; MI.st = 0; MI.mast = 0; soft(); }
 export function keepMia() { if (MI.on) soft(); }
-export function takeMia() { MI.on = true; MI.st = 2; soft(); while (FREE.includes(MI.st + 1)) MI.st++; G.blockSlot = 6; }
+export function takeMia() { preloadGd(['doomsday-meteor']); MI.on = true; MI.st = 2; soft(); while (FREE.includes(MI.st + 1)) MI.st++; G.blockSlot = 6; }
 export function evolveMia() { if (MI.st < MSTAGES.length) { MI.st++; while (FREE.includes(MI.st + 1)) MI.st++; } else MI.mast++; }
 
 const cdm = () => cdMul() * Math.pow(.96, MI.mast);
@@ -50,7 +53,7 @@ export function mAbsorb(dmg: number) {
 }
 function wardBurst() { const d = md() * 2 + MI.abs * 1.5; MI.abs = 0; MI.sh = 0; blast(P.x, P.y, 200, d, true); lensPulse(P.x, P.y, 320, .9, .6, true); }
 function step() {
-  use(5); const q = aimPt(470), x0 = P.x, y0 = P.y, a = Math.atan2(q.y - y0, q.x - x0), L = Math.hypot(q.x - x0, q.y - y0);
+  use(5); animPose('dash', Math.atan2(aimPt(470).y - P.y, aimPt(470).x - P.x)); animKick(Math.atan2(aimPt(470).y - P.y, aimPt(470).x - P.x), 9); animZoom(.05); const q = aimPt(470), x0 = P.x, y0 = P.y, a = Math.atan2(q.y - y0, q.x - x0), L = Math.hypot(q.x - x0, q.y - y0);
   for (const e of E) { if (!e.dead && (e.x - x0) ** 2 + (e.y - y0) ** 2 < 140 ** 2) hit(e, md() * 2, x0, y0, 160); }
   const pts: number[] = []; for (let j = 0; j <= 7; j++) { const u = j / 7; pts.push(x0 + Math.cos(a) * L * u + rnd(-14, 14) * Math.sin(u * 3.14), 24 + Math.sin(u * 3.14) * 34, y0 + Math.sin(a) * L * u + rnd(-14, 14) * Math.sin(u * 3.14)); }
   FD.push({ pts, t: 0, dur: .8 }); NV.push({ x: x0, y: y0, R: 95, t: 0, dur: .45, s: 2 }); lensPulse(x0, y0, 200, .9, .5, true);
@@ -74,12 +77,13 @@ function phoenix(x: number, y: number, h: number, hd: number, env: number, T: nu
 
 function hit(e: any, d: number, ox: number, oy: number, kb: number) { if (!e.dead) hurt(e, d, ox, oy, kb); }
 function aimPt(max: number) { let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > max) { tx = P.x + dx / l * max; ty = P.y + dy / l * max; } return { x: tx, y: ty }; }
-function blast(x: number, y: number, R: number, d: number, big = false) {
+function blast(x: number, y: number, R: number, d: number, big = false, ground = true) {
+  if (ground && R >= 100) { sigImpact(x, y, Math.min(R, 300), pal, false, R < 140); if (big) { animStop(.07); animZoom(.05); } }
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 260); }
   NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .3); gush(x, y, pal, big ? 36 : 16, big ? 400 : 270); snd.boom();
 }
 /** Beyond All (stage-1 version): an eclipse opens above you and dark meteors rain on the enemies for 10s, then everything collapses. */
-export function startMiaUlt() { UL.push({ t: 0, dur: 10, mt: .4, dr: 1.2, ph: false }); MI.ult = 10; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
+export function startMiaUlt() { animPose('rise'); animZoom(.08); UL.push({ t: 0, dur: 10, mt: .4, dr: 1.2, ph: false }); MI.ult = 10; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
 
 export function tickMia(dt: number) {
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001; const pr = (n: number) => (G.cast as number[]).includes(n);
@@ -88,22 +92,22 @@ export function tickMia(dt: number) {
   if (MI.on && G.mouse && play) fx.gnd(G.aim.x, G.aim.y, 16, pal.mid, .9, 4, 0, 1, T * 1.5, 1.4);
   if (play && MI.on) {
     MI.cd -= dt; MI.sp -= dt;
-    if ((G.fire1 || pr(1) || G.auto) && MI.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 640)) { MI.cd = .55 * cdm(); infuse(1); techFx('mia', 1, AP); const m = cm1(); OR.push({ x: P.x + c * 30, y: P.y + s * 30, vx: c * 640, vy: s * 640, a: ang, life: .95, t: 0, d: md() * 1.5 * m, R: 26 * sz(m), hit: new Set<number>(), seed: Math.random() * 9, tr: [] as number[] }); snd.zap(); } }
+    if ((G.fire1 || pr(1) || G.auto) && MI.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 640)) { MI.cd = .55 * cdm(); infuse(1); techFx('mia', 1, AP); animPose('lance', ang); animKick(ang, 3); const m = cm1(); OR.push({ x: P.x + c * 30, y: P.y + s * 30, vx: c * 640, vy: s * 640, a: ang, life: .95, t: 0, d: md() * 1.5 * m, R: 26 * sz(m), hit: new Set<number>(), seed: Math.random() * 9, tr: [] as number[] }); snd.zap(); } }
     hold('mia', dt, pal, ang, md(), AP);
     if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(520), R = 40 + 120 * k, pts: number[] = [];   // charging the Galactic Triad: three tiny dark suns gather and spin around the cursor
       for (let a = 0; a < 3; a++) { const an = T * (3 + 4 * k) + a / 3 * TAU, rr = 150 * (1 - .5 * k) + 20; fx.gnd(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr * .8, 10 + 14 * k, [0, 0, 0], .95, 3, 0, a, 0, 22); fx.gnd(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr * .8, 20 + 18 * k, pal.core, .6, 1, .3, 0, 0, 1.3); pts.push(q.x + Math.cos(an) * rr, 24, q.y + Math.sin(an) * rr * .8); }
       constellation(pts, pal, .5 + .5 * k, T, true); fx.gnd(q.x, q.y, R * 1.6, pal.mid, .25 + .2 * k, 0, 0, 0, 0, .7); lens(q.x, q.y, R * 2.2, .35 * k); }
-    if ((G.spReq || pr(2)) && MI.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; MI.sp = (big ? 1.4 : .6) * cdm(); infuse(2); const m = cm2(), q = aimPt(520); (big ? TR : BH).push({ x: q.x, y: q.y, t: 0, dur: 2.6 + .5 * m, R: 165 * sz(m), tk: 0, m, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 260, .6, .8); snd.boom(); }
+    if ((G.spReq || pr(2)) && MI.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; MI.sp = (big ? 1.4 : .6) * cdm(); infuse(2); animPose(big ? 'rise' : 'burst'); animZoom(big ? .07 : .04); const m = cm2(), q = aimPt(520); (big ? TR : BH).push({ x: q.x, y: q.y, t: 0, dur: 2.6 + .5 * m, R: 165 * sz(m), tk: 0, m, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 260, .6, .8); snd.boom(); }
     { const m = Math.max(MI.cd, MI.sp); MI.cd = MI.sp = m; }
     for (let i = 3; i < 10; i++) MI.k[i] -= dt; if (MI.shT > 0) { MI.shT -= dt; if (MI.shT <= 0 && MI.abs > 0) wardBurst(); }
-    if (pr(3) && rdy(3)) { use(3); CL.push({ x: P.x, y: P.y, a: ang, t: 0, L: 640, done: false }); snd.zap(); }
-    if (pr(4) && rdy(4)) { use(4); const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 620 ** 2).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 3);
+    if (pr(3) && rdy(3)) { use(3); animPose('lance', ang); animKick(ang, 9); CL.push({ x: P.x, y: P.y, a: ang, t: 0, L: 640, done: false }); snd.zap(); }
+    if (pr(4) && rdy(4)) { use(4); animPose('pulse'); const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 620 ** 2).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 3);
       for (let k = 0; k < 3; k++) { const an = ang + (k - 1) * 1.2, e = tg.length ? tg[k % tg.length] : null; CLN.push({ x0: P.x + Math.cos(an) * 70, y0: P.y + Math.sin(an) * 70, e, fx_: P.x + c * 360 + Math.cos(an) * 60, fy_: P.y + s * 360 + Math.sin(an) * 60, t: 0, done: false }); } snd.whoosh(); }
     if ((pr(5) || G.dashReq) && rdy(5)) step();
-    if (pr(6) && rdy(6)) { use(6); MI.sh = 55 + 8 * P.lv; MI.shT = 6; MI.abs = 0; snd.boom(); }
-    if (pr(7) && rdy(7)) { use(7); DR.push({ x0: P.x, y0: P.y, a: ang, t: 0, dur: .95, L: 760, hit: new Set<number>(), seed: Math.random() * 9, end: false }); snd.whoosh(); }
-    if (pr(8) && rdy(8)) { use(8); const q = aimPt(480); PH.push({ sx: P.x, sy: P.y, tx: q.x, ty: q.y, t: 0, done: false, hd: Math.atan2(q.y - P.y, q.x - P.x) }); snd.boom(); }
-    if (pr(9) && rdy(9)) { use(9); const q = aimPt(460); DV.push({ x: q.x, y: q.y, t: 0, dur: 2.9, R: 170, ch: 0, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 300, .8, .8); snd.boom(); }
+    if (pr(6) && rdy(6)) { use(6); animPose('brace'); animZoom(.04); MI.sh = 55 + 8 * P.lv; MI.shT = 6; MI.abs = 0; snd.boom(); }
+    if (pr(7) && rdy(7)) { use(7); animPose('rend', ang); animKick(ang, 10); animZoom(.04); DR.push({ x0: P.x, y0: P.y, a: ang, t: 0, dur: .95, L: 760, hit: new Set<number>(), seed: Math.random() * 9, end: false }); snd.whoosh(); }
+    if (pr(8) && rdy(8)) { use(8); animPose('rise'); animZoom(.05); const q = aimPt(480); PH.push({ sx: P.x, sy: P.y, tx: q.x, ty: q.y, t: 0, done: false, hd: Math.atan2(q.y - P.y, q.x - P.x) }); snd.boom(); }
+    if (pr(9) && rdy(9)) { use(9); animPose('stomp'); animZoom(.06); const q = aimPt(460); DV.push({ x: q.x, y: q.y, t: 0, dur: 2.9, R: 170, ch: 0, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 300, .8, .8); snd.boom(); }
   }
   // ---- Void Orb: a black sphere in a slanted gold-red ring; drags small enemies in, trails stardust, implodes into a blast ----
   for (let i = OR.length - 1; i >= 0; i--) { const o = OR[i]; const dx = Math.cos(o.a), dy = Math.sin(o.a);
@@ -169,7 +173,7 @@ export function tickMia(dt: number) {
     if (p.t < .6) { const k = p.t / .6; x = p.sx; y = p.sy; h = 30 + 200 * k; env = k; }
     else if (p.t < .92) { const k = (p.t - .6) / .32, e2 = k * k; x = p.sx + (p.tx - p.sx) * e2; y = p.sy + (p.ty - p.sy) * e2; h = 230 - 205 * e2; env = 1; fx.rib([x, h + 40, y, p.sx + (p.tx - p.sx) * Math.max(0, e2 - .25), 230 - 205 * Math.max(0, e2 - .25) + 40, p.sy + (p.ty - p.sy) * Math.max(0, e2 - .25)], 40, 4, pal.core, .6, 0, 0); }
     else { const k = Math.min(1, (p.t - .92) / .7); x = p.tx; y = p.ty; h = 25 + 190 * k; env = 1 - k;
-      if (play && !p.done) { p.done = true; blast(p.tx, p.ty, 195, md() * 6, true); heal(.08); lensPulse(p.tx, p.ty, 340, 1, .6, true); for (let q = 0; q < 26; q++) { const an = Math.random() * TAU, sp = 160 + Math.random() * 320; fx.p(p.tx, 16, p.ty, Math.cos(an) * sp, 60 + Math.random() * 160, Math.sin(an) * sp, 1.1, 9, pal.hot, 2, 1.2, -160, 1); } } }
+      if (play && !p.done) { p.done = true; blast(p.tx, p.ty, 195, md() * 6, true); spawnGd('doomsday-meteor', p.tx, p.ty, { r: 230, color: '#ffc65a', speed: 1.1, max: 2 }); animStop(.1); heal(.08); lensPulse(p.tx, p.ty, 340, 1, .6, true); for (let q = 0; q < 26; q++) { const an = Math.random() * TAU, sp = 160 + Math.random() * 320; fx.p(p.tx, 16, p.ty, Math.cos(an) * sp, 60 + Math.random() * 160, Math.sin(an) * sp, 1.1, 9, pal.hot, 2, 1.2, -160, 1); } } }
     if (env > .02) phoenix(x, y, h, p.hd, env, T);
     if (p.t >= 1.62) PH.splice(i, 1); }
   // ---- Star Devourer: a maw of fangs and starlight opens, pulls enemies in, chomps three times and swallows the rest ----
@@ -196,10 +200,10 @@ export function tickMia(dt: number) {
       if (!u.ph && u.t > 5) { u.ph = true; const tg = nearest(P.x, P.y, 700) || { x: P.x + 200, y: P.y }; PH.push({ sx: P.x, sy: P.y, tx: tg.x, ty: tg.y, t: 0, done: false, hd: Math.atan2(tg.y - P.y, tg.x - P.x) }); }
       u.mt -= dt; if (u.mt <= 0 && u.t < u.dur - .6) { u.mt = .11; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 650 * 650); const e = tg.length ? tg[(Math.random() * tg.length) | 0] : null; MT.push({ x: e ? e.x : P.x + rnd(-300, 300), y: e ? e.y : P.y + rnd(-300, 300), t: 0, done: false }); }
       P.hp = Math.min(P.mhp, P.hp + P.mhp * .04 * dt); u.bh = (u.bh ?? 1) - dt; if (u.bh <= 0 && u.t < u.dur - 2) { u.bh = 2.4; const bt = nearest(P.x, P.y, 650); if (bt) { BH.push({ x: bt.x, y: bt.y, t: 0, dur: 2.2, R: 200, tk: 0, m: 1.6, seed: Math.random() * 9 }); lensPulse(bt.x, bt.y, 300, .6, .6); } }
-      if (u.t >= u.dur) { blast(P.x, P.y, 780, md() * 16, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); MI.ult = 0; MT.length = 0; } } }
+      if (u.t >= u.dur) { blast(P.x, P.y, 780, md() * 16, true, false); sigImpact(P.x, P.y, 320, pal, true); animStop(.12); animZoom(.1); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); MI.ult = 0; MT.length = 0; } } }
   for (let i = MT.length - 1; i >= 0; i--) { const m = MT[i]; if (play) m.t += dt; const k = Math.min(1, m.t / .45);
     if (m.t < .45) { fx.gnd(m.x, m.y, 70 - 20 * k, pal.core, .9, 1, m.t, 0, 0, 1.3); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 5, 16, pal.core, .85, 0, 0); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 3, 6, pal.hot, 1, 0, 0); }
-    else if (play && !m.done) { m.done = true; blast(m.x, m.y, 140, md() * 4.6); MT.splice(i, 1); } }
+    else if (play && !m.done) { m.done = true; blast(m.x, m.y, 140, md() * 4.6, false, false); MT.splice(i, 1); } }
   for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
   void shellFx;
 }

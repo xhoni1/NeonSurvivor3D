@@ -8,6 +8,9 @@ import { D, dustSlots } from './dust';
 import { SHR, shrineSlots } from './shrine';
 import { MI, miaSlots } from './mia';
 import { AE, aethSlots } from './aethora';
+import { RV, reaperSlots } from './reaper';
+import { PG, paragonSlots } from './paragon';
+import { NS, nullstarSlots } from './nullstar';
 import { P, G, V, ctx, rnd, E, rbReq } from './core';
 import { openSandbox } from './sandbox';
 import { update, stepFrame, hudData, newRun, newSandbox, rebirth, tryUlt, inp, recalc, WD, W, PD } from './game';
@@ -59,7 +62,7 @@ function loop(now: number) {
   fx.begin(); update(dt, rdt); updateVisuals(rdt, rt); fx.end(rt); render();
   hudT -= rdt; if (hudT <= 0) { hudT = .1; const d: any = hudData(); d.ultC = G.ult >= 0 ? hex6((UD.find(u => u.id === G.ult) || UD[0]).c) : '#c9a85c';
     const col = hex6(G.mainCol || 0xffffff); const chip = (k: string, n: string, cd: number, max: number, on: boolean) => on ? `<span class="wi" style="--f:${max ? Math.min(1, cd / max).toFixed(2) : 0};color:${cd > 0 ? '#7a7f90' : col};border-color:${cd > 0 ? '#3a3f50' : col}"><b>${k}</b> ${n.toUpperCase()}${cd > 0 ? ' ' + cd.toFixed(1) : ''}</span>` : '';
-    const sl: any[] = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : [];
+    const sl: any[] = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : RV.on ? reaperSlots() : PG.on ? paragonSlots() : NS.on ? nullstarSlots() : [];
     const im = infMap(); d.wl = sl.map(x => chip(x.k, x.n + (im[x.k] ? ' ✦' + im[x.k] : ''), x.cd, x.max, x.on)).join('');
     if (sl.length) d.wl += `<span class="wi wt" style="color:${H.en < .25 ? '#ff6a6a' : col};border-color:${H.en < .25 ? '#ff6a6a' : col}">HOLD LMB · FOCUS ${Math.round(H.en * 100)}%</span>`;
     if (G.qn > 0) d.wl += '<span class="wi wt" style="color:#ff3a4a;border-color:#ff3a4a">QUEEN ' + G.qn.toFixed(0) + '</span>';

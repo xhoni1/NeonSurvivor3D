@@ -29,6 +29,15 @@
 - Owner's standing rule: "push git" = update handoff/notes/builds first, then commit and push.
 - State at end: all of the above built; browser-checked only the Aethora ultimate and Space Law teleport brightness.
 
+## 2026-12-10 (night) — Mac session, v0.32: new powers, 00GameDevs library, power rework begins
+- Powers: Void Reaper (rebuilt in the serrated-blade style), NullStar (new, from the owner's wiki images), Shadow Paragon confirmed good. `reaper.ts`, `nullstar.ts`, `paragon.ts`; ult ids 13/14/15.
+- Downloaded the 00GameDevs library (144 assets) into `References/`; wrote `gdfx.ts` loader + vendored modules; ported six effects. Fixed black frames (removed starblade/annihilation-beam uses) and a white-out in the NullStar ult; moved the NullStar/Reaper ults and library effects away from the player (they covered the screen).
+- Rework layer: `anim.ts` (poses, camera kick, zoom, hit-stop, slow-mo) and `sig.ts` (power-specific effects + ground damage). Reworked Claws, Esperanza, Cursed Blood Shrine, Void Sovereign, Space Law, Dust Release, Aethora, Mia (see 01 "Rework status"). Owner feedback: wanted real ground damage in the style of molten cracks (reference image), then asked NOT to add it blindly (hooks were removed); no cracks on Void LMB hold; Space RMB hold was too beam-like (rebuilt as tears); Dust RMB hold and ult too bright (dimmed), Dust ult needed more effects (added); Aethora RMB hold looked unchanged until rebuilt.
+- At push time I found 8 library effects used by the rework were NOT vendored yet (magma-fissure, celestial-arrow-rain, hellfire-pillar, darkchain-detonation, hyperdimensional-meteor-arrow, lightning-fire-tornado, soul-siphon, doomsday-meteor); they are now copied into `src/vendor/gdfx/` and `spawnGd` got a `life` option (stops continuous effects). Without this they would have done nothing.
+- Verified: `node tools/check.mjs` + Python undefined-call check only. NOT run in a browser: nothing of the rework, the library effect sizes (guesses), ground-scar density, ult brightness.
+- Remaining: Shadow Paragon, Void Reaper and NullStar rework, ultimates pass, 16 infusions (4 batches). The owner will continue on another PC: start with `00_START_HERE.md` "RIGHT NOW".
+- Git: pushed as the commit after `b5084d9` (Co-Authored-By Claude Sonnet 5.5).
+
 ---
 ### Update protocol (for the AI that is asked to update this folder)
 1. Append a dated entry above this line: what changed, why, files touched, what is verified vs not.

@@ -1,3 +1,4 @@
+import { animSample, animState } from './anim';
 import * as THREE from 'three';
 import { resolveLens } from './vfx';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -5,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FX } from './fx';
-import { E, GEMS, P, G, V, ctx, TAU } from './core';
+import { E, GEMS, P, G, V, ctx, TAU, GH } from './core';
 import noise from './shaders/noise.glsl?raw';
 import eV from './shaders/enemy.vert.glsl?raw';
 import eF from './shaders/enemy.frag.glsl?raw';
@@ -90,27 +91,28 @@ export function resize() {
   R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false); R.comp.setPixelRatio(pr); R.comp.setSize(w, h);
   R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
 }
-export function addShock(x: number, z: number, r0: number, vr: number, str: number, life: number) { if (V.shocks.length < 4) V.shocks.push({ x, z, r: r0, vr, str, life, l0: life }); }
+export function addShock(x: number, z: number, r0: number, vr: number, str: number, life: number) { if (GH.shock) GH.shock(x, z, vr * life * .55); if (V.shocks.length < 4) V.shocks.push({ x, z, r: r0, vr, str, life, l0: life }); }
 
 const _v = new THREE.Vector3();
 export function screenToGround(cx: number, cy: number) { const cam = R.cam as THREE.PerspectiveCamera; _v.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1, .5).unproject(cam); const o = cam.position; const t = -o.y / (_v.y - o.y); return { x: o.x + (_v.x - o.x) * t, y: o.z + (_v.z - o.z) * t }; }
 const gemCol = [[.1, .5, .75], [.12, .7, .25], [.8, .55, .12], [.8, .2, .6]];
 export function updateVisuals(dt: number, rt: number) {
+  const AS = animSample(), AK = animState;
   const cam = R.cam as THREE.PerspectiveCamera, fx = ctx.fx;
   eTime.value = rt;
   const aspect = R.w / R.h; const mult = Math.min(1.5, Math.max(1, 0.95 / aspect));
   G.camZ = G.camZ || 1; G.camZs = (G.camZs || 1) + (G.camZ - (G.camZs || 1)) * Math.min(1, dt * 8);
-  const z = (1 - V.zoom * 0.2) * G.camZs;
+  const z = (1 - V.zoom * 0.2 - AK.zk) * G.camZs;
   const sh = V.shake; const sx = (Math.random() - .5) * sh * 14, sz = (Math.random() - .5) * sh * 14;
   cam.fov = 50; cam.updateProjectionMatrix();
-  cam.position.set(P.x + sx, 590 * mult * z, P.y + 300 * mult * z + sz); cam.lookAt(P.x + sx * .3, 0, P.y + 20);
+  cam.position.set(P.x + sx + AK.kx, 590 * mult * z, P.y + 300 * mult * z + sz + AK.kz); cam.lookAt(P.x + sx * .3 + AK.kx * .6, 0, P.y + 20 + AK.kz * .6);
   cam.updateMatrixWorld();
   (fx.pU as any).uScale.value = (R.h * R.pr) / (2 * Math.tan(25 * Math.PI / 180)); (fx.pU as any).uRes.value.set(R.w * R.pr, R.h * R.pr);
   gridMat.uniforms.uP.value.set(P.x, P.y); grid.position.set(Math.round(P.x / 250) * 250, 0, Math.round(P.y / 250) * 250);
   gridMat.uniforms.uPulse.value = V.flash * 2 + V.gl;
   // player
-  playerCore.position.set(P.x, 16, P.y); playerShell.position.copy(playerCore.position);
-  playerCore.rotation.y += dt * 2; playerShell.rotation.y -= dt * 1.2; playerShell.rotation.x += dt * .8;
+  playerCore.position.set(P.x + AS.ox, 16 + AS.oy, P.y + AS.oz); playerShell.position.copy(playerCore.position); playerCore.scale.set(AS.s, AS.sy, AS.s); playerShell.scale.setScalar(AS.shell * (AS.s + 1) / 2);
+  playerCore.rotation.y += dt * (2 + AS.spin); playerShell.rotation.y -= dt * (1.2 + AS.spin * .6); playerShell.rotation.x += dt * .8;
   const vis = P.inv > 0 && Math.floor(rt * 20) % 2 ? 0 : 1; playerCore.visible = playerShell.visible = !!vis || G.state === 'menu';
   // enemies
   let shn = 0; const shadow = (x: number, z: number, r: number, h = 0) => { if (shn >= SHM) return; const ox = (x - P.x) * .05 * (1 + h / 30), oz = (z - P.y) * .05 * (1 + h / 30) + r * .15; eu.set(0, 0, 0); qt.setFromEuler(eu); sc.set(r * 1.45, 1, r * 1.1); ps.set(x + ox, .6, z + oz); m4.compose(ps, qt, sc); shadowMesh.setMatrixAt(shn++, m4); };

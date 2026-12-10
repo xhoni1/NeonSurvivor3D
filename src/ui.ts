@@ -2,7 +2,18 @@ import { G } from './core';
 const $ = (id: string) => document.getElementById(id)!;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
+  { v: '0.32', d: '10 Dec', items: [
+    ['CHANGED', 'Power rework (Claws, Esperanza, Cursed Blood Shrine, Void Sovereign, Space Law, Dust Release, Aethora, Mia): every power has its own look for techniques 3-9 (blood veins, light rays and feathers, torii gates, space tears, cut-space panes and portals, sand spirals and falling cubes, ghost hands and soul wisps, constellations), instead of the shared rune ring.'],
+    ['NEW', 'Attack animation: the core winds up, lunges and squashes on every attack, the camera kicks and zooms, heavy hits freeze the game for a moment and ultimates slow time just before the finish.'],
+    ['NEW', 'Ground damage: big hits crack the floor with glowing plates, smoke and sparks, then the scar cools and fades. Cuts and lances tear lasting gashes. Added power by power where it fits.'],
+    ['NEW', 'More 00GameDevs library effects for hero moments: lava fissures, arrow rain, hellfire pillar, dark chains, meteor arrows, a sand tornado, soul siphon and a doomsday meteor.'],
+    ['CHANGED', 'Space Law charged RMB (Dimensional Fold) is now jagged tears with glass shards and floor cuts; Aethora charged RMB (Soul Harvest) uses giant ghost hands that close into fists; Dust ultimate has edge spirals, falling cubes, disintegrating grains and a slow-motion finish; Dust RMB and ultimate are dimmer.'],
+  ] },
   { v: '0.31', d: '10 Dec', items: [
+    ['NEW', 'Power: Shadow Paragon, a living-ink assassin (Null Fist and Null Barrage, Oblivion Burst and the Event Horizon sweep, Umbra Grip, Black Halo Core, Void Step, Shadow Swarm, Silent Collapse, Null Crush, Dragon of Oblivion). Hits stack Null Marks. Ultimate: Null Erase.'],
+    ['NEW', 'Power: NullStar, a celestial sword power (Star Slash and Starfall Barrage, Nullstrike and the Awakened Nullstrike, Null Slash, Star Guard, Star Step, Null Rift, Null Distortion, Pillar Constellation, Singularity Plunge). Meteors, rifts and black holes land after a mark and windup; close marks resonate. Ultimate: Awakening.'],
+    ['NEW', 'Power: Void Reaper, a mana devourer with serrated light blades (Saw Arc and Whirling Saw, Ripsaw Line and the Sawstorm, Mana Disc, Saw Ward, Saw Rush, Shard Blink, Tooth Spiral, Crystal Field, Final Saw). The DEVOURED meter powers it up. Ultimate: Serrated Cataclysm.'],
+    ['FIXED', 'Aethora: every kill now tears a soul out that gives XP, including kills by Spirit Bind, Soul Harvest and Midnight.'],
     ['NEW', 'Aethora: the souls you rip from enemies now give XP when they reach you (Soul Grasp, Spirit Bind, Soul Walk, Midnight).'],
     ['CHANGED', 'Void Sovereign RMB black hole is dimmer; the charged RMB (Abyssal Maw) now has a real black-hole core, dimmer glow, chain links and a darker eruption.'],
     ['FIXED', 'Void Sovereign LMB: the space distortion now rides on the spears instead of sitting where you click.'],

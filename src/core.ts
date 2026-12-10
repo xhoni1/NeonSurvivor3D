@@ -31,8 +31,9 @@ export function nearest(x: number, y: number, max = 1e9, skip?: (e: Enemy) => bo
 export function vibe(ms: number) { if (G.hapt && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
 export function dropGem(x: number, y: number, v: number) { GEMS.push({ x, y, v, mag: false, ph: Math.random() * 6 }); }
+export const killHooks: Array<(e: Enemy) => void> = [];
 export function kill(e: Enemy, silent = false) {
-  if (e.dead) return; e.dead = true; G.kills++;
+  if (e.dead) return; e.dead = true; G.kills++; for (const h of killHooks) h(e);   /* powers react to kills (Aethora's souls, Reaper's meter...) */
   if (e.curse && e.curse > 0) for (const o of E) { if (!o.dead && o !== e && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 150 * 150) o.curse = 4; } if (P.vamp) P.hp = Math.min(P.mhp, P.hp + P.vamp);
   const fx = ctx.fx; const c = e.col;
   fx.burst(e.x, e.r, e.y, 5 + (e.r / 8 | 0), 110 + e.r, 0.4, 7, [c[0] * .6, c[1] * .6, c[2] * .6], 0, 0.5);
@@ -45,8 +46,11 @@ export function kill(e: Enemy, silent = false) {
   G.charge = Math.min(100, G.charge + (e.type === 4 ? 30 : e.type === 3 ? 8 : 1.1));
   if (!silent) (window as any).__snd && (window as any).__snd.kill();
 }
+/** hooks filled by later modules so early ones can trigger ground damage without importing them */
+export const GH: any = {};
 export function hurt(e: Enemy, d: number, fx_: number, fy_: number, kb = 40) {
   if (e.dead || (e as any).ghost) return false;
+  if (kb >= 250 && GH.hit) GH.hit(e.x, e.y, kb);
   const crit = Math.random() < P.crit; d *= P.pow * (crit ? 2 : 1) * (G.qn > 0 ? 2 : 1) * (G.over > 0 ? 1.3 : 1) * (G.infDmg || 1); if (e.curse && e.curse > 0) d *= 1.25;
   e.hp -= d; e.fl = 1; if (G.sandbox) G.dmgT = (G.dmgT || 0) + d;
   const a = Math.atan2(e.y - fy_, e.x - fx_); const kk = kb / (e.type === 4 ? 8 : e.type === 3 ? 3 : e.type === 2 ? 2 : 1);

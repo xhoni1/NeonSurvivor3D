@@ -5,6 +5,9 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { spawnGd, preloadGd } from './gdfx';
+import { sigImpact } from './sig';
+import { animPose, animKick, animZoom, animStop } from './anim';
 import { bigRmb } from './rmbx';
 import { PAL, crescent, lance, spikes, splat, tickStains, clearStains, ringBurst, gush, dome, shellFx, lensPulse, mark, stroke, beam, trail, sigil, pop, impact, wings } from './vfx';
 
@@ -30,7 +33,7 @@ const LN: any[] = [], SL: any[] = [], PR: any[] = [], NV: any[] = [], DT: any[] 
 function softReset() { for (let i = 0; i < 10; i++) C.cd[i] = 0; C.sh = C.shT = C.refl = C.dash = 0; LN.length = SL.length = PR.length = NV.length = DT.length = BZ.length = DP.length = DR.length = 0; clearStains(); }
 export function resetClaws() { C.on = false; C.st = 0; C.mast = 0; softReset(); }
 export function keepClaws() { if (C.on) softReset(); }
-export function takeClaws() { C.on = true; C.st = 2; while (FREE.includes(C.st + 1)) C.st++; G.blockSlot = 5; softReset(); }
+export function takeClaws() { preloadGd(['magma-fissure']); C.on = true; C.st = 2; while (FREE.includes(C.st + 1)) C.st++; G.blockSlot = 5; softReset(); }
 export function evolveClaws() { if (C.st < STAGES.length) { C.st++; while (FREE.includes(C.st + 1)) C.st++; } else C.mast++; }
 
 const shMax = () => 30 + 4 * P.lv;
@@ -44,7 +47,7 @@ const use = (n: number) => { infuse(n); techFx('claws', n, AP); C.mx[n] = CD[n] 
 
 function hit(e: any, d: number, ox: number, oy: number, kb: number, bleed = false) {
   if (e.dead) return;
-  hurt(e, d, ox, oy, kb); if (bleed) e.bleed = 3.5;
+  hurt(e, d, ox, oy, kb); if (bleed) { e.bleed = 3.5; animStop(.045); }
   ctx.fx.burst(e.x, e.r, e.y, 4, 150, .35, 8, pal.core, 2, .5);
 }
 export function absorb(dmg: number) {
@@ -55,28 +58,28 @@ export function absorb(dmg: number) {
 }
 function zapLine(x1: number, y1: number, x2: number, y2: number, w = 13) { BZ.push({ x1, y1, x2, y2, t: .2, seed: Math.random() * 99, w }); }
 
-function lanceCast(a: number) { use(1); const m = cm1(), z = sz(m); LN.push({ x: P.x, y: P.y, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, a, d: bd() * m, life: .55, hit: new Set<number>(), len: 150 * z, w: 16 * z }); pop(P.x + Math.cos(a) * 34, P.y + Math.sin(a) * 34, 24, pal, .22); snd.zap(); }
+function lanceCast(a: number) { use(1); animPose('lance', a); animKick(a, 4); const m = cm1(), z = sz(m); LN.push({ x: P.x, y: P.y, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, a, d: bd() * m, life: .55, hit: new Set<number>(), len: 150 * z, w: 16 * z }); pop(P.x + Math.cos(a) * 34, P.y + Math.sin(a) * 34, 24, pal, .22); snd.zap(); }
 function burst() {
-  use(2); pay(.07); if (bigRmb('claws', bd())) return; const m = cm2(), R = 190 * sz(m), d = bd() * 3.2 * m; NV.push({ x: P.x, y: P.y, R, t: 0, dur: .55, s: Math.random() * 9 });
+  use(2); pay(.07); animPose('burst'); animZoom(.06); if (bigRmb('claws', bd())) return; const m = cm2(), R = 190 * sz(m), d = bd() * 3.2 * m; NV.push({ x: P.x, y: P.y, R, t: 0, dur: .55, s: Math.random() * 9 });
   for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, d, P.x, P.y, 320, true); }
-  addShock(P.x, P.y, 10, 620, 1.1, .5); lensPulse(P.x, P.y, R * 1.5, .9, .6, true); shellFx(P.x, P.y, R * .85, pal, 1.1, 1); V.shake = Math.max(V.shake, .6); gush(P.x, P.y, pal, 34, 380); splat(P.x, P.y, R * .8, pal); snd.boom(); impact(P.x, P.y, .08, pal);
+  sigImpact(P.x, P.y, R, pal); addShock(P.x, P.y, 10, 620, 1.1, .5); lensPulse(P.x, P.y, R * 1.5, .9, .6, true); shellFx(P.x, P.y, R * .85, pal, 1.1, 1); V.shake = Math.max(V.shake, .6); gush(P.x, P.y, pal, 34, 380); splat(P.x, P.y, R * .8, pal); snd.boom(); impact(P.x, P.y, .08, pal);
 }
-function rend(a: number) { use(3); SL.push({ a, t: 0, dur: .34, d: bd() * 1.7, R: 190, arc: 2.4, done: false }); snd.zap(); }
+function rend(a: number) { use(3); animPose('rend', a); animKick(a, 8); animZoom(.03); SL.push({ a, t: 0, dur: .34, d: bd() * 1.7, R: 190, arc: 2.4, done: false }); snd.zap(); }
 function lightning() {
   const near = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 420 * 420).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 5);
-  if (!near.length) return; use(4);
+  if (!near.length) return; use(4); animPose('shiver');
   for (const e of near) { zapLine(P.x, P.y, e.x, e.y); hit(e, bd() * 1.1, P.x, P.y, 40); e.hold = Math.max(e.hold || 0, .9);
     const nn = nearest(e.x, e.y, 180, (x) => x === e || x.dead); if (nn) { zapLine(e.x, e.y, nn.x, nn.y); hit(nn, bd() * .5, e.x, e.y, 20); } }
   snd.zap();
 }
-function shield() { use(5); C.sh = shMax(); C.shT = 7; gush(P.x, P.y, pal, 14, 200); snd.boom(); }
-function thirst() { if (!nearest(P.x, P.y, 400)) return; use(6); DR.push({ t: 0, dur: 3, tk: 0 }); snd.zap(); }
+function shield() { use(5); animPose('brace'); animZoom(.04); C.sh = shMax(); C.shT = 7; gush(P.x, P.y, pal, 14, 200); snd.boom(); }
+function thirst() { if (!nearest(P.x, P.y, 400)) return; use(6); animPose('pulse'); DR.push({ t: 0, dur: 3, tk: 0 }); snd.zap(); }
 function dash() {
   use(7); let vx = P.vx, vy = P.vy; const l = Math.hypot(vx, vy); if (l < 30) { vx = AP.x - P.x; vy = AP.y - P.y; }
-  const n = Math.hypot(vx, vy) || 1; C.dx = vx / n; C.dy = vy / n; C.dash = .22; C.dhit = new Set<number>(); DP.length = 0; pay(.04); P.inv = Math.max(P.inv, .34); snd.boom(); impact(P.x, P.y, .05, pal);
+  const n = Math.hypot(vx, vy) || 1; C.dx = vx / n; C.dy = vy / n; animPose('dash', Math.atan2(C.dy, C.dx)); animKick(Math.atan2(C.dy, C.dx), 12); animZoom(.05); C.dash = .22; C.dhit = new Set<number>(); DP.length = 0; pay(.04); P.inv = Math.max(P.inv, .34); snd.boom(); impact(P.x, P.y, .05, pal);
 }
-function prison() { use(8); PR.push({ x: AP.x, y: AP.y, R: 150, t: 0, dur: 2.6, d: bd() * 5, tk: 0, s: Math.random() * 9 }); snd.boom(); }
-function curse() { use(9); pay(.04); const R = 500; for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < R * R) e.curse = 6; } NV.push({ x: P.x, y: P.y, R, t: 0, dur: .6, s: 7 }); impact(P.x, P.y, .06, pal); snd.boom(); }
+function prison() { use(8); animPose('stomp'); animZoom(.04); PR.push({ x: AP.x, y: AP.y, R: 150, t: 0, dur: 2.6, d: bd() * 5, tk: 0, s: Math.random() * 9 }); snd.boom(); }
+function curse() { use(9); sigImpact(P.x, P.y, 200, pal); animPose('rise'); animZoom(.07); pay(.04); const R = 500; for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < R * R) e.curse = 6; } NV.push({ x: P.x, y: P.y, R, t: 0, dur: .6, s: 7 }); impact(P.x, P.y, .06, pal); snd.boom(); }
 
 const QD = 14;   // Queen of Anguish lasts 14s
 const Q: any = { wt: 0, et: 0, at: 0, sw: [], ex: [] };
@@ -164,7 +167,7 @@ export function tickClaws(dt: number) {
     if (play) { q.tk -= dt; const tick = q.tk <= 0; if (tick) q.tk = .5;
       for (const e of E) { if (e.dead) continue; const dx = e.x - q.x, dy = e.y - q.y; if (dx * dx + dy * dy < (q.R + e.r * .3) ** 2) { if (e.type < 4) e.hold = Math.max(e.hold || 0, .3); else e.sil = Math.max(e.sil, .5); if (tick) hit(e, bd() * .3, q.x, q.y, 0); } }
       if (q.t >= q.dur) { const R = q.R * 1.3; for (const e of E) { if (e.dead) continue; const dx = e.x - q.x, dy = e.y - q.y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, q.d, q.x, q.y, 300, true); }
-        NV.push({ x: q.x, y: q.y, R, t: 0, dur: .6, s: q.s }); addShock(q.x, q.y, 10, 700, 1.1, .6); V.shake = Math.max(V.shake, .7); gush(q.x, q.y, pal, 40, 400); splat(q.x, q.y, R * .8, pal); snd.boom(); impact(q.x, q.y, .07, pal); PR.splice(i, 1); } } }
+        NV.push({ x: q.x, y: q.y, R, t: 0, dur: .6, s: q.s }); addShock(q.x, q.y, 10, 700, 1.1, .6); V.shake = Math.max(V.shake, .7); gush(q.x, q.y, pal, 40, 400); splat(q.x, q.y, R * .8, pal); snd.boom(); impact(q.x, q.y, .07, pal); sigImpact(q.x, q.y, R, pal, true); animStop(.08); animZoom(.08); animKick(Math.atan2(q.y - P.y, q.x - P.x), 10); PR.splice(i, 1); } } }
   // dash
   if (C.dash > 0) { if (play) { C.dash -= dt; P.x += C.dx * 1050 * dt; P.y += C.dy * 1050 * dt; P.inv = Math.max(P.inv, .15); DP.push(P.x, 20, P.y); if (DP.length > 45) DP.splice(0, 3); DT.push({ x: P.x, y: P.y, t: 0 }); if (DT.length > 70) DT.shift();
       for (const e of E) { if (e.dead || C.dhit.has(e.id)) continue; const dx = e.x - P.x, dy = e.y - P.y, rr = e.r + 36; if (dx * dx + dy * dy < rr * rr) { C.dhit.add(e.id); hit(e, bd() * 1.5, P.x - C.dx * 50, P.y - C.dy * 50, 200, true); } } }

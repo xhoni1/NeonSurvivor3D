@@ -5,6 +5,9 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, cdMul, cm1, cm2, sz } f
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { spawnGd, preloadGd } from './gdfx';
+import { sigImpact, sigGash } from './sig';
+import { animPose, animKick, animZoom, animStop } from './anim';
 import { bigRmb } from './rmbx';
 import { PAL, plasma, lens, shellFx, lensPulse, runeRing, spearV, spikes, blackHole, eclipse, chains, swordUp, ringBurst, gush, sigil, pop, trail, impact, tickImpact, splat } from './vfx';
 
@@ -31,7 +34,7 @@ const maxSh = () => 4 + Math.floor(AB.mast / 2);
 function soft() { AB.cd = AB.sp = AB.dc = AB.desc = 0; AB.vol = 0; AB.shD = 0; AB.regen = 0; for (let i = 0; i < 10; i++) AB.k[i] = 0; SPR.length = DM.length = RS.length = RF.length = NV.length = GE.length = DPp.length = 0; AB.shards = 0; }
 export function resetVoid() { AB.on = false; AB.st = 0; AB.mast = 0; soft(); }
 export function keepVoid() { if (AB.on) soft(); }
-export function takeVoid() { AB.on = true; AB.st = 2; while (FREE.includes(AB.st + 1)) AB.st++; G.blockSlot = 5; soft(); }
+export function takeVoid() { preloadGd(['darkchain-detonation']); AB.on = true; AB.st = 2; while (FREE.includes(AB.st + 1)) AB.st++; G.blockSlot = 5; soft(); }
 export function evolveVoid() { if (AB.st < VSTAGES.length) { AB.st++; while (FREE.includes(AB.st + 1)) AB.st++; } else AB.mast++; }
 
 const cdm = () => cdMul() * Math.pow(.96, AB.mast);
@@ -55,16 +58,16 @@ export function vAbsorb(dmg: number) {
 }
 function erupt(x: number, y: number, R: number) { GE.push({ x, y, R, t: 0, done: false, s: Math.random() * 9 }); }
 
-function colossus(a: number) { use(3); const c = Math.cos(a), s = Math.sin(a); SPR.push({ x: P.x + c * 80, y: P.y + s * 80, a0: a, tx: AP.x, ty: AP.y, t: 0, form: .3, spd: 720, life: .95, d: sd() * 3.6, big: true, hit: new Set<number>(), fired: false }); snd.zap(); }
-function terrain() { use(4); const tx = AP.x, ty = AP.y; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; erupt(tx + Math.cos(a) * 140, ty + Math.sin(a) * 140, 95); } erupt(tx, ty, 120); snd.boom(); }
-function chainAll() { use(6); for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 380 * 380) { hit(e, sd() * .8, P.x, P.y, 0); if (e.type < 4) e.hold = Math.max(e.hold || 0, 1.6); e.chain = 1.6; } } snd.boom(); }
-function primary(a: number) { infuse(1);
+function colossus(a: number) { use(3); animPose('rend', a); animKick(a, 9); animZoom(.04); const c = Math.cos(a), s = Math.sin(a); SPR.push({ x: P.x + c * 80, y: P.y + s * 80, a0: a, tx: AP.x, ty: AP.y, t: 0, form: .3, spd: 720, life: .95, d: sd() * 3.6, big: true, hit: new Set<number>(), fired: false }); snd.zap(); }
+function terrain() { use(4); animPose('stomp'); animZoom(.05); const tx = AP.x, ty = AP.y; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; erupt(tx + Math.cos(a) * 140, ty + Math.sin(a) * 140, 95); } erupt(tx, ty, 120); snd.boom(); }
+function chainAll() { use(6); animPose('pulse'); animZoom(.04); for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 380 * 380) { hit(e, sd() * .8, P.x, P.y, 0); if (e.type < 4) e.hold = Math.max(e.hold || 0, 1.6); e.chain = 1.6; } } snd.boom(); }
+function primary(a: number) { infuse(1); animPose('lance', a); animKick(a, 3);
   AB.cd = .65 * cdm(); AB.vol++; const c = Math.cos(a), s = Math.sin(a), nx = -s, nz = c, cm = cm1(), d = sd() * cm; const tx = AP.x, ty = AP.y;
   { const n = 3 + Math.round((cm - 1) * 2);
     for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * 38; SPR.push({ x: P.x + c * 58 + nx * off, y: P.y + s * 58 + nz * off, a0: a, tx, ty, t: 0, form: .18 + i * .06, spd: 900, life: .62, d, big: false, hit: new Set<number>(), fired: false }); } }
   snd.zap();
 }
-function special(dom = false) { if (!dom) infuse(2);
+function special(dom = false) { if (!dom) infuse(2); animPose(dom ? 'rise' : 'burst'); animZoom(.05);
   if (dom) use(8); else AB.sp = AB.spMax * cdm(); if (!dom && bigRmb('abyss', sd())) return; let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
   DM.push({ x: tx, y: ty, t: 0, dur: dom ? 5 : 3, R: (dom ? 300 : 190) * (dom ? 1 : sz(cm2())), dom, d: sd() * .35 * (dom ? 1 : cm2()), tk: 0, rt: 0, rain: false, big: false }); snd.boom();
 }
@@ -73,7 +76,7 @@ export function startVoidUlt() {
 }
 function descend() {
   let vx = P.vx, vy = P.vy; if (Math.hypot(vx, vy) < 30) { vx = AP.x - P.x; vy = AP.y - P.y; } const n = Math.hypot(vx, vy) || 1; AB.dx = vx / n; AB.dy = vy / n;
-  AB.desc = .55; use(7); P.inv = Math.max(P.inv, .8); DPp.length = 0; pop(P.x, P.y, 50, pal, .35); snd.boom();
+  AB.desc = .55; animPose('dash', Math.atan2(AB.dy, AB.dx)); animKick(Math.atan2(AB.dy, AB.dx), 10); animZoom(.05); use(7); P.inv = Math.max(P.inv, .8); DPp.length = 0; pop(P.x, P.y, 50, pal, .35); snd.boom();
 }
 
 export function tickVoid(dt: number) {
@@ -92,11 +95,11 @@ export function tickVoid(dt: number) {
     { const m = Math.max(AB.cd, AB.sp); AB.cd = AB.sp = m; }
     if (pr(3) && rdy(3)) colossus(ang);
     if (pr(4) && rdy(4)) terrain();
-    if (pr(5) && rdy(5)) { use(5); AB.shards = maxSh(); AB.shD = 9; snd.boom(); }
+    if (pr(5) && rdy(5)) { use(5); animPose('brace'); AB.shards = maxSh(); AB.shD = 9; snd.boom(); }
     if (pr(6) && rdy(6)) chainAll();
     if ((pr(7) || G.dashReq) && rdy(7) && AB.desc <= 0) descend();
     if (pr(8) && rdy(8)) special(true);
-    if (pr(9) && rdy(9)) { use(9); heal(P.mhp * .25); AB.regen = 6; gush(P.x, P.y, pal, 20, 260); snd.boom(); }
+    if (pr(9) && rdy(9)) { use(9); animPose('pulse'); animZoom(.04); heal(P.mhp * .25); AB.regen = 6; gush(P.x, P.y, pal, 20, 260); snd.boom(); }
     if (AB.regen > 0) { AB.regen -= dt; heal(P.mhp * .04 * dt); }
     if (AB.shD > 0) { AB.shD -= dt; if (AB.shD <= 0) AB.shards = 0; }
     for (const e of E) { if (e.dead) continue; if (e.chain > 0) e.chain -= dt; }
@@ -110,11 +113,11 @@ export function tickVoid(dt: number) {
     spearV(s.x, s.y, s.a, s.big ? 270 : 115, pal, Math.min(1, s.life * 5), 24);
     lens(s.x - Math.cos(s.a) * 40, s.y - Math.sin(s.a) * 40, s.big ? 150 : 82, .32 * Math.min(1, s.life * 5));   // the space warp rides on each spear in flight, not at the click point
     plasma(s.x - Math.cos(s.a) * 190, 24, s.y - Math.sin(s.a) * 190, s.x, 24, s.y, 7, pal, Math.min(1, s.life * 5), 10, 0); if (Math.random() < .5) fx.p(s.x, 24, s.y, rnd(-50, 50), rnd(0, 60), rnd(-50, 50), .6, 14, pal.hot, 4, 0, 0, 1);
-    if (s.life <= 0) { SPR.splice(i, 1); } }
+    if (s.life <= 0) { if (play) { sigImpact(s.x, s.y, s.big ? 120 : 70, pal, false, !s.big); if (s.big) { sigGash(s.x - Math.cos(s.a) * 520, s.y - Math.sin(s.a) * 520, s.x, s.y, pal, 22); animStop(.06); } } SPR.splice(i, 1); } }
   // ground eruptions
   for (let i = GE.length - 1; i >= 0; i--) { const g = GE[i]; if (play) g.t += dt; const fade = 1 - Math.max(0, g.t - .5) / .3;
     spikes(g.x, g.y, g.R, 8, Math.min(1, g.t / .2), pal, g.s, 75, false, fade);
-    if (play && !g.done && g.t > .12) { g.done = true; for (const e of E) { if (e.dead) continue; const dx = e.x - g.x, dy = e.y - g.y; if (dx * dx + dy * dy < (g.R + e.r) ** 2) hit(e, sd() * .6, g.x, g.y, 60); } }
+    if (play && !g.done && g.t > .12) { g.done = true; sigImpact(g.x, g.y, g.R * .9, pal, false, true); for (const e of E) { if (e.dead) continue; const dx = e.x - g.x, dy = e.y - g.y; if (dx * dx + dy * dy < (g.R + e.r) ** 2) hit(e, sd() * .6, g.x, g.y, 60); } }
     if (g.t >= .8) GE.splice(i, 1); }
   // barrier shards
   if (AB.shD > 0) { const mx = maxSh(); for (let k = 0; k < Math.min(AB.shards, mx); k++) { const a = T * 1.8 + k * TAU / mx; spearV(P.x + Math.cos(a) * 66, P.y + Math.sin(a) * 66, a + Math.PI / 2, 44, pal, .95, 22); } }
@@ -136,7 +139,7 @@ export function tickVoid(dt: number) {
         if (tick) hit(e, q.dom ? q.d : (d < R * .55 ? q.d : q.d * .3), q.x, q.y, 0); }
       if (q.rain) { q.rt -= dt; if (q.rt <= 0) { q.rt = .22; const live = E.filter(e => !e.dead && (e.x - q.x) ** 2 + (e.y - q.y) ** 2 < R * R); if (live.length) { const e = live[(Math.random() * live.length) | 0]; RS.push({ x: e.x, y: e.y, t: 0, fall: .3, d: q.d * 3.5, landed: false }); } } }
       if (q.t >= q.dur) { const cr = q.R * .75; for (const e of E) { if (e.dead) continue; const dx = e.x - q.x, dy = e.y - q.y; if (dx * dx + dy * dy < (cr + e.r) ** 2) hit(e, q.d * (q.big ? 8 : 6), q.x, q.y, 260); }
-        if (q.big) { shellFx(q.x, q.y, q.R * .8, pal, 2, 4); lensPulse(q.x, q.y, q.R * 1.2, 1.1, .9, true); V.vig = .38; } NV.push({ x: q.x, y: q.y, R: q.R, t: 0, dur: .6, s: Math.random() * 9 }); addShock(q.x, q.y, 10, q.big ? 1300 : 800, q.big ? 1.6 : 1.1, .6); V.shake = Math.max(V.shake, q.big ? 1.1 : .7); gush(q.x, q.y, pal, q.big ? 70 : 36, 420); impact(q.x, q.y, .09, pal); snd.boom();
+        if (q.big) { shellFx(q.x, q.y, q.R * .8, pal, 2, 4); lensPulse(q.x, q.y, q.R * 1.2, 1.1, .9, true); V.vig = .38; } NV.push({ x: q.x, y: q.y, R: q.R, t: 0, dur: .6, s: Math.random() * 9 }); addShock(q.x, q.y, 10, q.big ? 1300 : 800, q.big ? 1.6 : 1.1, .6); V.shake = Math.max(V.shake, q.big ? 1.1 : .7); gush(q.x, q.y, pal, q.big ? 70 : 36, 420); impact(q.x, q.y, .09, pal); sigImpact(q.x, q.y, q.R, pal, !!q.big); animStop(q.big ? .1 : .07); animZoom(q.big ? .08 : .05); if (!q.dom) spawnGd('darkchain-detonation', q.x, q.y, { r: q.R * 1.5, speed: 1.1, max: 2 }); snd.boom();
         DM.splice(i, 1); } } }
   // falling void spears (ultimate rain)
   for (let i = RS.length - 1; i >= 0; i--) { const r = RS[i]; if (play) r.t += dt;
@@ -145,7 +148,7 @@ export function tickVoid(dt: number) {
       swordUp(r.x, r.y, 0, 100, pal, Math.max(0, 1 - (r.t - r.fall) / .35), .5, T); if (r.t > r.fall + .35) RS.splice(i, 1); } }
   // descent: sink into the void, erupt at the end
   if (AB.desc > 0) { if (play) { AB.desc -= dt; P.x += AB.dx * 760 * dt; P.y += AB.dy * 760 * dt; P.inv = Math.max(P.inv, .15); DPp.push(P.x, 22, P.y); if (DPp.length > 45) DPp.splice(0, 3); RF.push({ x: P.x, y: P.y, t: 0 }); if (RF.length > 60) RF.shift();
-      if (AB.desc <= 0) { for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (215 + e.r) ** 2) hit(e, sd() * 2.4, P.x, P.y, 300, true); }
+      if (AB.desc <= 0) { sigImpact(P.x, P.y, 215, pal, true); animStop(.08); animZoom(.07); for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (215 + e.r) ** 2) hit(e, sd() * 2.4, P.x, P.y, 300, true); }
         NV.push({ x: P.x, y: P.y, R: 215, t: 0, dur: .5, s: 2 }); addShock(P.x, P.y, 10, 650, 1, .5); V.shake = Math.max(V.shake, .6); gush(P.x, P.y, pal, 30, 380); impact(P.x, P.y, .08, pal); snd.boom(); } }
     if (DPp.length >= 6) trail(DPp, 28, pal, 1); fx.gnd(P.x, P.y, 44, [0, 0, 0], .9, 3, .3, 2, 0, .7); fx.gnd(P.x, P.y, 52, pal.core, .8, 1, .4, 0, 0, 1.2); } else if (DPp.length) DPp.length = 0;
   for (let i = RF.length - 1; i >= 0; i--) { const t = RF[i]; if (play) t.t += dt; const k = t.t / 1.1; if (k >= 1) { RF.splice(i, 1); continue; }

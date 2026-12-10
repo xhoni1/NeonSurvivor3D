@@ -8,6 +8,11 @@ import { voidSlots } from './abyss';
 import { spaceSlots } from './space';
 import { dustSlots } from './dust';
 import { tickRmbx, clearRmbx } from './rmbx';
+import { RV, REAPER, RSTAGES, takeReaper, evolveReaper, resetReaper, keepReaper, tickReaper, reaperSlots, rAbsorb } from './reaper';
+import { tickGd } from './gdfx';
+import { animTimeScale, clearAnim } from './anim';
+import { NS, NULLSTAR, NSTAGES, takeNullstar, evolveNullstar, resetNullstar, keepNullstar, tickNullstar, nullstarSlots, nsAbsorb } from './nullstar';
+import { PG, PARAGON, PSTAGES, takeParagon, evolveParagon, resetParagon, keepParagon, tickParagon, paragonSlots, pAbsorb } from './paragon';
 import { aAbsorb, AE, AETH, ASTAGES, takeAeth, evolveAeth, resetAeth, keepAeth, tickAeth, aethSlots } from './aethora';
 import { mAbsorb, MI, MIA, MSTAGES, takeMia, evolveMia, resetMia, keepMia, tickMia, miaSlots } from './mia';
 import { shrineSlots, SHR, SHRINE, SHSTAGES, takeShrine, evolveShrine, resetShrine, keepShrine, tickShrine, shAbsorb } from './shrine';
@@ -40,8 +45,8 @@ export function recalc() {
   P.xpm = 1 + .15 * g('xp'); P.pow = 1 + .12 * g('pow'); P.crit = Math.min(.75, .05 + .04 * g('crit'));
   P.cd = 1.6 * Math.pow(.92, g('haste')); P.vamp = .35 * g('vamp'); P.arm = Math.pow(.9, g('arm'));
 }
-function fullReset(keepTime: boolean) { clearTfx();
-  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearRmbx(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
+function fullReset(keepTime: boolean) { clearTfx(); clearAnim();
+  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); resetReaper(); resetParagon(); resetNullstar(); clearRmbx(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); keepReaper(); keepParagon(); keepNullstar(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
   if (!keepTime) G.ult = -1; G.ultAsked = true; G.charge = 0; G.pend = 0; G.spawnT = 0; G.eliteT = 25; G.bossT = 120; if (!keepTime) { G.time = 0; G.kills = 0; }
 }
 export function newRun() { G.sandbox = false; { const sb = document.getElementById('sb'); if (sb) sb.style.display = 'none'; } fullReset(false); G.state = 'play'; G.pend = 0; startPick(1); }
@@ -50,7 +55,10 @@ const borrowCap = () => 99; // no slot unlocking: every rebirth simply grants on
 function setMain(col: number, pal: any) { G.pal = pal; G.mainCol = col; G.tint = makeTint(pal); }
 function startPick(n = 1) {
   const opts: any[] = [];
-  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on && !MI.on && !AE.on) { opts.push({ t: AETH.n, s: 'MAIN POWER', d: AETH.d, c: AETH.c, f: () => { takeAeth(); setMain(AETH.c, PAL.aethora); ultPick(); } });
+  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on && !MI.on && !AE.on && !RV.on && !PG.on && !NS.on) { opts.push({ t: NULLSTAR.n, s: 'MAIN POWER', d: NULLSTAR.d, c: NULLSTAR.c, f: () => { takeNullstar(); setMain(NULLSTAR.c, PAL.nullstar); ultPick(); } });
+    opts.push({ t: PARAGON.n, s: 'MAIN POWER', d: PARAGON.d, c: PARAGON.c, f: () => { takeParagon(); setMain(PARAGON.c, PAL.paragon); ultPick(); } });
+    opts.push({ t: REAPER.n, s: 'MAIN POWER', d: REAPER.d, c: REAPER.c, f: () => { takeReaper(); setMain(REAPER.c, PAL.reaper); ultPick(); } });
+    opts.push({ t: AETH.n, s: 'MAIN POWER', d: AETH.d, c: AETH.c, f: () => { takeAeth(); setMain(AETH.c, PAL.aethora); ultPick(); } });
      opts.push({ t: MIA.n, s: 'MAIN POWER', d: MIA.d, c: MIA.c, f: () => { takeMia(); setMain(MIA.c, PAL.mia); ultPick(); } });
     opts.push({ t: SHRINE.n, s: 'MAIN POWER', d: SHRINE.d, c: SHRINE.c, f: () => { takeShrine(); setMain(SHRINE.c, PAL.shrine); ultPick(); } });
     opts.push({ t: DUST.n, s: 'MAIN POWER', d: DUST.d, c: DUST.c, f: () => { takeDust(); setMain(DUST.c, PAL.dust); ultPick(); } });
@@ -61,12 +69,12 @@ function startPick(n = 1) {
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your power', opts);
 }
 function ultPick() {
-  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : MI.on ? 11 : AE.on ? 12 : -1;
+  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : MI.on ? 11 : AE.on ? 12 : RV.on ? 13 : PG.on ? 14 : NS.on ? 15 : -1;
   const list = UD.slice().sort((a, b) => (b.id === rid ? 1 : 0) - (a.id === rid ? 1 : 0));
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your ULTIMATE (SPACE when charged)', list.map(u => ({ t: u.n, s: u.id === rid ? 'RECOMMENDED · MATCHES YOUR POWER' : 'ULTIMATE', d: u.d, c: u.c, rec: u.id === rid, f: () => { G.ult = u.id; closePick(); } })));
 }
 function closePick() { G.startPick = false; G.state = 'play'; ui.hide(); }
-const mainSlots = (): any[] => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : []).filter((s: any) => s.on);
+const mainSlots = (): any[] => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : RV.on ? reaperSlots() : PG.on ? paragonSlots() : NS.on ? nullstarSlots() : []).filter((s: any) => s.on);
 /** a new infusion always mixes into BOTH the LMB and RMB techniques (slot 12) — no choice to make */
 function attachAuto(w: any) { giveWeapon(w.id, 12); }
 function attachPick(w: any, done: () => void) { giveWeapon(w.id, 12); done(); }
@@ -85,6 +93,15 @@ function levelCards() {
   if (D.on) { const nx = DSTAGES[D.st];
     ev = nx ? { t: DUST.n + ' — ' + nx.n, s: 'UNLOCK [' + (D.st + 1) + ']', d: nx.d, c: DUST.c, lv: D.st, f: () => evolveDust() }
       : { t: DUST.n + ' — Mastery', s: 'MASTERY ' + D.mast + ' → ' + (D.mast + 1), d: '+15% damage, -4% cooldowns.', c: DUST.c, lv: D.st + D.mast, f: () => evolveDust() }; }
+  if (RV.on) { const nx = RSTAGES[RV.st];
+    ev = nx ? { t: REAPER.n + ' — ' + nx.n, s: 'UNLOCK [' + (RV.st + 1) + ']', d: nx.d, c: REAPER.c, lv: RV.st, f: () => evolveReaper() }
+      : { t: REAPER.n + ' — Mastery', s: 'MASTERY ' + RV.mast + ' → ' + (RV.mast + 1), d: '+15% damage, -4% cooldowns.', c: REAPER.c, lv: RV.st + RV.mast, f: () => evolveReaper() }; }
+  if (NS.on) { const nx = NSTAGES[NS.st];
+    ev = nx ? { t: NULLSTAR.n + ' — ' + nx.n, s: 'UNLOCK [' + (NS.st + 1) + ']', d: nx.d, c: NULLSTAR.c, lv: NS.st, f: () => evolveNullstar() }
+      : { t: NULLSTAR.n + ' — Mastery', s: 'MASTERY ' + NS.mast + ' → ' + (NS.mast + 1), d: '+15% damage, -4% cooldowns.', c: NULLSTAR.c, lv: NS.st + NS.mast, f: () => evolveNullstar() }; }
+  if (PG.on) { const nx = PSTAGES[PG.st];
+    ev = nx ? { t: PARAGON.n + ' — ' + nx.n, s: 'UNLOCK [' + (PG.st + 1) + ']', d: nx.d, c: PARAGON.c, lv: PG.st, f: () => evolveParagon() }
+      : { t: PARAGON.n + ' — Mastery', s: 'MASTERY ' + PG.mast + ' → ' + (PG.mast + 1), d: '+15% damage, -4% cooldowns.', c: PARAGON.c, lv: PG.st + PG.mast, f: () => evolveParagon() }; }
   if (AE.on) { const nx = ASTAGES[AE.st];
     ev = nx ? { t: AETH.n + ' — ' + nx.n, s: 'UNLOCK [' + (AE.st + 1) + ']', d: nx.d, c: AETH.c, lv: AE.st, f: () => evolveAeth() }
       : { t: AETH.n + ' — Mastery', s: 'MASTERY ' + AE.mast + ' → ' + (AE.mast + 1), d: '+15% damage, -4% cooldowns.', c: AETH.c, lv: AE.st + AE.mast, f: () => evolveAeth() }; }
@@ -158,7 +175,7 @@ function enemies(dt: number) {
     else { e.at! -= dt * (e.sil > 0 ? .5 : 1); const pr = 1 - Math.max(0, e.at!) / e.aw!; const fxx = ctx.fx;
       fxx.gnd(e.x, e.y, reach * (.5 + .5 * pr), [2.4, .25, .15], .25 + .6 * pr, 1, pr, e.id, 0, 1.15); fxx.gnd(e.x, e.y, reach, [1.8, .12, .1], .1 + .22 * pr, 0, 0, 0, 0, 1.1);
       if (e.at! <= 0) { e.ap = 0; e.cdn = e.type === 4 ? 1.5 : 1.1; e.kx += dx / d * 170; e.ky += dy / d * 170; fxx.burst(e.x, e.r, e.y, 8, 200, .35, 9, [2.4, .5, .3], 2, .4);
-        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
+        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = nsAbsorb(pAbsorb(rAbsorb(aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg))))))))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
     let vx = (e.ap ? 0 : dx / d * sp) + e.kx, vy = (e.ap ? 0 : dy / d * sp) + e.ky; e.kx *= Math.pow(.02, dt); e.ky *= Math.pow(.02, dt);
     // soft separation
     const cx = (e.x / 46) | 0, cy = (e.y / 46) | 0;
@@ -201,7 +218,7 @@ export function update(dt: number, rdt: number) {
   }
   { const play = G.state === 'play' && dt > 0; G.fire1 = G.fb1 > 0; G.spReq = G.fb2 > 0; G.fb1 -= dt; G.fb2 -= dt; if (play && !G.auto) { if (G.mdown) G.c1 = Math.min(3, G.c1 + dt); if (G.rdown) G.c2 = Math.min(1.5, G.c2 + dt); } }
   { let ta = G.aim; if (G.auto) { const n = nearest(P.x, P.y, 650); if (n) ta = { x: n.x, y: n.y }; } G.tgt = ta; }
-  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); tickRmbx(dt, C.on ? 'claws' : S.on ? 'sword' : AB.on ? 'abyss' : SP.on ? 'space' : D.on ? 'dust' : SHR.on ? 'shrine' : ''); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
+  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); tickReaper(dt); tickParagon(dt); tickNullstar(dt); tickGd(dt); tickRmbx(dt, C.on ? 'claws' : S.on ? 'sword' : AB.on ? 'abyss' : SP.on ? 'space' : D.on ? 'dust' : SHR.on ? 'shrine' : ''); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
   if (G.sandbox) { const T = performance.now() * .001; fx.gnd(0, 0, 1100, [.5, .45, 1.2], .35, 1, 1, 0, 0, .3); void T; }
   // player ground glow
   fx.gnd(P.x, P.y, 34, [.15, .4, .7], .4, 0, 0, 0, 0, 1.2);
@@ -219,9 +236,9 @@ function blankTick(dt: number) {
   if (G.mdown && G.c1 > .25) fuseHold(dt, ang, aim, 1);
 }
 export function sbPower(id: string) {
-  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearRmbx(); clearUlts(); G.qn = 0;
+  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); resetReaper(); resetParagon(); resetNullstar(); clearRmbx(); clearUlts(); G.qn = 0;
   if (id === 'none') { G.pal = PAL.frost; G.mainCol = 0xdfe6ff; G.tint = makeTint(PAL.frost); G.sbPow = 'none'; E.length = 0; return; }
-  const M: any = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine], mia: [takeMia, evolveMia, MIA, PAL.mia], aethora: [takeAeth, evolveAeth, AETH, PAL.aethora] };
+  const M: any = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine], mia: [takeMia, evolveMia, MIA, PAL.mia], aethora: [takeAeth, evolveAeth, AETH, PAL.aethora], reaper: [takeReaper, evolveReaper, REAPER, PAL.reaper], paragon: [takeParagon, evolveParagon, PARAGON, PAL.paragon], nullstar: [takeNullstar, evolveNullstar, NULLSTAR, PAL.nullstar] };
   const m = M[id]; m[0](); for (let i = 0; i < 7; i++) m[1](); setMain(m[2].c, m[3]); G.sbPow = id; E.length = 0;
 }
 export function sbUlt(id: number) { clearUlts(); G.ult = id; G.charge = 100; }
@@ -238,7 +255,7 @@ export function sbClear() { E.length = 0; }
 export function sbRefresh() { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); H.en = 1; G.charge = 100; P.hp = P.mhp; }
 export function sbToggle(k: string) { G[k] = !G[k]; if (k === 'sbCd' && !G.sbCd) recalc(); return G[k]; }
 export function stepFrame(rdt: number) {
-  let scale = 1; if (G.state === 'play') scale = seqTick(rdt); else if (G.state !== 'menu') scale = 0; else scale = .6;
+  let scale = 1; if (G.state === 'play') scale = seqTick(rdt) * animTimeScale(rdt); else if (G.state !== 'menu') scale = 0; else scale = .6;
   return rdt * scale;
 }
 export function hudData() { return { hp: P.hp, mhp: P.mhp, xp: P.xp / P.need, lv: P.lv, time: G.time, kills: G.kills, rb: G.rb, charge: G.charge, ult: G.ult, canRb: P.lv >= rbReq(), req: rbReq(), mul: rbMul() }; }

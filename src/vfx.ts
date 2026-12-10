@@ -1,6 +1,6 @@
 // Reusable, palette-driven VFX primitives. Every function takes a Pal, so the same
 // shapes (crescent, lance, spikes, dome, wings...) can be re-coloured for any power.
-import { ctx, TAU, V, G, rnd } from './core';
+import { ctx, TAU, V, G, rnd, GH } from './core';
 
 export type Pal = { core: number[]; mid: number[]; hot: number[] };
 export const PAL: Record<string, Pal> = {
@@ -15,6 +15,9 @@ export const PAL: Record<string, Pal> = {
   aethora: { core: [.2, 2.2, .55], mid: [.03, .7, .2], hot: [3.0, 2.4, .8] },
   mia: { core: [2.0, .06, .3], mid: [.7, .01, .17], hot: [3.0, 2.0, 1.05] },
   shrine: { core: [2.3, .02, .1], mid: [.8, 0, .07], hot: [2.6, .5, .38] },
+  nullstar: { core: [.95, 1.05, 1.35], mid: [.16, .18, .28], hot: [1.7, 1.8, 2.1] },
+  reaper: { core: [.45, 1.05, 2.4], mid: [.2, .18, .95], hot: [1.5, 1.9, 2.9] },
+  paragon: { core: [1.0, 1.15, 1.5], mid: [.22, .26, .4], hot: [1.6, 1.75, 2.1] },
   toxic: { core: [.4, 2.6, .5], mid: [.2, 1.5, .3], hot: [1.8, 2.8, 1.4] },
 };
 const fx = () => ctx.fx;
@@ -365,7 +368,7 @@ export function swordUp(x: number, z: number, tipY: number, len: number, pal: Pa
 
 /** shared impact frame (inverted colours + starburst) for any power */
 const IM: any = { imp: 0, bst: 0, x: 0, y: 0, pal: PAL.dawn };
-export function impact(x: number, y: number, t = .09, pal: Pal = PAL.dawn) { IM.imp = t; IM.bst = .4; IM.x = x; IM.y = y; IM.pal = pal; V.flash = Math.max(V.flash, .5); }
+export function impact(x: number, y: number, t = .09, pal: Pal = PAL.dawn) { if (GH.imp) GH.imp(x, y, pal); IM.imp = t; IM.bst = .4; IM.x = x; IM.y = y; IM.pal = pal; V.flash = Math.max(V.flash, .5); }
 export function tickImpact(dt: number) {
   if (IM.imp > 0) { IM.imp -= Math.max(dt, .016); if (!G.seq) V.inv = IM.imp > 0 ? 1 : 0; }
   if (IM.bst > 0) { IM.bst -= Math.max(dt, .016); starburst(IM.x, IM.y, Math.min(1, 1 - IM.bst / .4), 260, IM.pal, IM.x); }
@@ -454,3 +457,39 @@ export function cube(x: number, y: number, s: number, pal: Pal, a = 1, t = 0) {
   for (let i = 0; i < 3; i++) f.p(x + rnd2(s), 3 + Math.random() * h, y + rnd2(s), 0, 20, 0, .6, 8, pal.hot, 2, 0, 0, a);
 }
 const rnd2 = (s: number) => (Math.random() - .5) * 2 * s * .8;
+
+
+// ---------------- Null Star style: hairlines, specks, mist, black four-point stars ----------------
+/** a four-point sparkle */
+export function glint(x: number, h: number, y: number, size: number, al = 1, pl: Pal = PAL.nullstar) { const f = fx(); f.p(x, h, y, 0, 0, 0, .1, size, pl.hot, 4, 0, 0, al); f.p(x, h, y, 0, 0, 0, .1, size * .32, [2.2, 2.3, 2.6], 0, 0, 0, .9 * al); }
+/** the Null Star: a black four-pointed star with a thin white cross-flare */
+export function nullStar(x: number, y: number, h: number, R: number, al = 1, t = 0, pl: Pal = PAL.nullstar) {
+  const f = fx(); f.p(x, h, y, 0, 0, 0, .1, R * 2.2, pl.mid, 0, 0, 0, .22 * al);
+  for (const [ax, az] of [[1, 0], [0, 1]]) f.rib([x - ax * R * 7, h, y - az * R * 7, x, h, y, x + ax * R * 7, h, y + az * R * 7], 3.2, 3.2, pl.hot, .75 * al, 0, 1.3);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * .15, tp = R * 1.7; f.rib([x, h, y, x + Math.cos(a) * tp * .5, h, y + Math.sin(a) * tp * .5, x + Math.cos(a) * tp, h, y + Math.sin(a) * tp], R * .55, .5, [0, 0, 0], .98 * al, 4, 1); }
+  const ring: number[] = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push(x + Math.cos(a) * R * .5, h, y + Math.sin(a) * R * .5); } f.rib(ring, 2.4, 2.4, pl.hot, .55 * al, 0, 0);
+  glint(x, h, y, R * .9, al, pl);
+}
+/** rune compass on the floor: rune rings, tick marks, a diamond frame and star glints at the cardinal points */
+export function runeCompass(x: number, y: number, R: number, al = 1, t = 0, pl: Pal = PAL.nullstar) {
+  const f = fx(); runeRing(x, y, R, .38 * al, pl, t, 12, 3);
+  const d: number[] = []; for (let i = 0; i <= 4; i++) { const a = t * .2 + i * Math.PI / 2; d.push(x + Math.cos(a) * R * 1.18, 8, y + Math.sin(a) * R * 1.18); } f.rib(d, 2, 2, pl.hot, .5 * al, 0, 0);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 - t * .1, c = Math.cos(a), s = Math.sin(a); f.rib([x + c * R * .93, 6, y + s * R * .93, x + c * R * (i % 6 ? .98 : 1.05), 6, y + s * R * (i % 6 ? .98 : 1.05)], 1.4, 1.4, pl.hot, .3 * al, 0, 0); }
+  for (let k = 0; k < 4; k++) { const a = t * .2 + k * Math.PI / 2; glint(x + Math.cos(a) * R * 1.18, 10, y + Math.sin(a) * R * 1.18, R * .1 + 8, .8 * al, pl); }
+}
+/** a pillar made of fine specks with a star glint at its top */
+export function dustPillar(x: number, y: number, H: number, w: number, al = 1, pl: Pal = PAL.nullstar) {
+  const f = fx(); f.rib([x, 0, y, x, H * .5, y, x, H, y], w * 1.3, w * .7, pl.mid, .16 * al, 0, .4);
+  for (let i = 0; i < 16; i++) { const u = Math.random(); f.p(x + rnd(-w, w) * (1 - u * .4), u * H, y + rnd(-w, w) * (1 - u * .4), rnd(-10, 10), rnd(20, 90), rnd(-10, 10), rnd(.25, .5), rnd(3, 7), Math.random() < .2 ? [2.2, 2.3, 2.6] : pl.hot, 0, .8, 0, .8 * al); }
+  glint(x, H, y, w * 1.3 * (.7 + .3 * Math.random()), al, pl);
+}
+/** hairline streaks crossing the view */
+export function streakRain(cx: number, cy: number, R: number, n: number, al = 1, ang = 1, pl: Pal = PAL.nullstar) {
+  const f = fx(), c = Math.cos(ang), s = Math.sin(ang); for (let i = 0; i < n; i++) f.p(cx + rnd(-R, R), rnd(120, 520), cy + rnd(-R, R), c * 520, -1000, s * 520, .3, 5, i % 7 === 0 ? [2.2, 2.3, 2.6] : pl.hot, 2, 0, 0, .7 * al);
+}
+/** a parallel bundle of thin black threads streaming between two points */
+export function inkStream(x0: number, y0: number, x1: number, y1: number, n: number, w: number, t: number, al = 1, pl: Pal = PAL.nullstar) {
+  const f = fx(), dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * w, pts: number[] = []; for (let j = 0; j <= 9; j++) { const u = j / 9, k = o * (1 - u * .75) + Math.sin(u * 7 + t * 3 + i) * 6 * u; pts.push(x0 + dx * u + nx * k, 24 + Math.sin(u * 3.14) * 18, y0 + dy * u + ny * k); }
+    f.rib(pts, 4, 1.2, [0, 0, 0], .95 * al, 4, 0); if (i % 3 === 0) f.rib(pts, 1.2, .5, pl.hot, .5 * al, 0, 0); }
+}

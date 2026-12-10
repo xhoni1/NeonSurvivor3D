@@ -10,6 +10,9 @@ import { startDustUlt } from './dust';
 import { startShrineUlt } from './shrine';
 import { startMiaUlt } from './mia';
 import { startAethUlt } from './aethora';
+import { startReaperUlt } from './reaper';
+import { startParagonUlt } from './paragon';
+import { startNullstarUlt } from './nullstar';
 import { lensPulse } from './vfx';
 
 export const UD = [
@@ -17,6 +20,9 @@ export const UD = [
   { id: 1, n: 'Orbital Strike', c: 0xffffff, d: 'A barrage of light pillars rains on the battlefield.' },
   { id: 2, n: 'Void Collapse', c: 0xa05bff, d: 'A black hole drags everything in, then collapses in a blast.' },
   { id: 3, n: 'Celestial Ascension', c: 0xe9e1ff, d: 'Grow wings, become invulnerable and rain pillars of light.' },
+  { id: 13, n: 'Serrated Cataclysm', c: 0x6a8cff, d: 'Diamond frames lock onto every enemy, serrated blades hunt them down one after another, then a colossal ring saw lands, grinds across the arena and everything shatters into crystal.' },
+  { id: 15, n: 'Awakening', c: 0xb4c0d8, d: 'A giant Null Star rises over the arena and every enemy is marked. Its cross-flare splits the field into four quadrants that collapse into black holes in turn, then the star falls and erases everything.' },
+  { id: 14, n: 'Null Erase', c: 0x8ea0c8, d: 'In death, I leave nothing. The world flips to paper-white, every enemy becomes a cracked black silhouette, and one silent line sweeps the arena and deletes them.' },
   { id: 12, n: 'Midnight', c: 0x20e070, d: 'Soul Harvest Storm. Every enemy on screen has its soul ripped out at once. Thousands of souls spiral up into a tornado above you while it drains and holds everything, then it slams down as one giant blast with a banshee scream and hunting spirits.' },
   { id: 11, n: 'Beyond All', c: 0xd01a4a, d: 'An eclipse opens above you. For 10s dark meteors fall on your enemies, void dragons sweep out from you every few seconds, a shadow phoenix dives at the halfway point, you regenerate, and it ends in a cosmic collapse.' },
   { id: 10, n: 'Malevolent Shrine', c: 0xe0143c, d: 'Your domain opens: a black shrine field with pillars at its rim. For 8s everything inside is cut apart without pause, Black Flashes hit the nearest enemy, and you heal and move faster. It ends in a huge cross-cut.' },
@@ -108,6 +114,12 @@ function castUlt(k: number) {
     startMiaUlt();
   } else if (k === 12) {
     startAethUlt();
+  } else if (k === 13) {
+    startReaperUlt();
+  } else if (k === 14) {
+    startParagonUlt();
+  } else if (k === 15) {
+    startNullstarUlt();
   } else {
     let done = false; list.push({ t: 0, dur: 2.2, f: (dt, u) => { const t = u.t; const e = 1 - Math.pow(1 - Math.min(1, t / 1.15), 3); const R = e * 820; const a = t < 1.3 ? 1 : Math.max(0, 1 - (t - 1.3) / .9);
       V.gl = Math.max(V.gl, 1 * a); V.ab = Math.max(V.ab, .008 * a);

@@ -1,4 +1,7 @@
 import { fuseCast as infuse } from './fuse';
+import { spawnGd, preloadGd } from './gdfx';
+import { sigImpact } from './sig';
+import { animPose, animKick, animZoom, animStop } from './anim';
 import { techFx } from './tfx';
 // Cursed Blood Shrine — crimson blood + invisible cutting power. Close-range, aggressive: blood projectiles, binding, spears, a Black Flash lunge,
 // a rotating blood shield, wide cleaves, tendril traps and a Shrine barrage. Every numbered ability is cast with its key (1-9). LMB = 1, RMB = 2.
@@ -32,7 +35,7 @@ let DS: any = null;
 function soft() { SHR.cd = SHR.sp = SHR.sh = SHR.shT = SHR.ult = 0; for (let i = 0; i < 10; i++) SHR.k[i] = 0; BU.length = SPR.length = NE.length = BD.length = CLV.length = TR.length = BG.length = BF.length = NV.length = UL.length = 0; DS = null; clearSlashes(); }
 export function resetShrine() { SHR.on = false; SHR.st = 0; SHR.mast = 0; soft(); }
 export function keepShrine() { if (SHR.on) soft(); }
-export function takeShrine() { SHR.on = true; SHR.st = 2; while (FREE.includes(SHR.st + 1)) SHR.st++; G.blockSlot = 6; soft(); }
+export function takeShrine() { preloadGd(['hellfire-pillar']); SHR.on = true; SHR.st = 2; while (FREE.includes(SHR.st + 1)) SHR.st++; G.blockSlot = 6; soft(); }
 export function evolveShrine() { if (SHR.st < SHSTAGES.length) { SHR.st++; while (FREE.includes(SHR.st + 1)) SHR.st++; } else SHR.mast++; }
 
 const cdm = () => cdMul() * Math.pow(.96, SHR.mast);
@@ -63,11 +66,13 @@ function cut(x: number, y: number, a: number, len: number, d: number) {
 }
 /** Black Flash: black lightning with a crimson edge, radiating from a point. The signature hit of the power. */
 function bflash(x: number, y: number, R: number, big = false) {
+  animStop(big ? .1 : .07); animZoom(big ? .08 : .05); sigImpact(x, y, R, pal, big);
   BF.push({ x, y, R, t: 0, dur: big ? .9 : .65, seed: Math.random() * 9 }); lensPulse(x, y, R * 1.6, 1, .55); addShock(x, y, 10, R * 4, 1, .45);
   V.shake = Math.max(V.shake, big ? 1 : .6); gush(x, y, pal, big ? 50 : 30, big ? 480 : 380); snd.boom();
 }
 function blast(x: number, y: number, R: number, d: number, big = false) {
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 220); }
+  if (big) sigImpact(x, y, R, pal);
   NV.push({ x, y, R, t: 0, dur: .5, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .3); gush(x, y, pal, big ? 34 : 16, big ? 380 : 260); snd.boom();
 }
 export function startShrineUlt() { UL.push({ x: P.x, y: P.y, seed: Math.random() * 6, t: 0, dur: 8, tk: 0, ft: 1.2 }); SHR.ult = 8; bflash(P.x, P.y, 300, true); V.flash = Math.max(V.flash, .6); }
@@ -80,17 +85,17 @@ export function tickShrine(dt: number) {
   if (play && SHR.on) {
     SHR.cd -= dt; SHR.sp -= dt; for (let i = 3; i < 10; i++) SHR.k[i] -= dt; if (SHR.shT > 0) SHR.shT -= dt;
     if (!DS) {
-      if ((G.fire1 || pr(1) || G.auto) && SHR.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 600)) { SHR.cd = .5 * cdm(); infuse(1); const m = cm1(); BU.push({ x: P.x + c * 24, y: P.y + s * 24, vx: c * 1250, vy: s * 1250, a: ang, life: .5, d: sd() * 1.3 * m, n: 0, tr: [], hit: new Set<number>() }); snd.zap(); } }
+      if ((G.fire1 || pr(1) || G.auto) && SHR.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 600)) { SHR.cd = .5 * cdm(); animPose('lance', ang); animKick(ang, 3); infuse(1); const m = cm1(); BU.push({ x: P.x + c * 24, y: P.y + s * 24, vx: c * 1250, vy: s * 1250, a: ang, life: .5, d: sd() * 1.3 * m, n: 0, tr: [], hit: new Set<number>() }); snd.zap(); } }
       hold('shrine', dt, pal, ang, sd(), AP);
-      if ((G.spReq || pr(2)) && SHR.sp <= 0) { SHR.sp = .5 * cdm(); infuse(2); const q = aimPt(520); (bigRmb('shrine', sd()) ? [] : BD).push({ x: q.x, y: q.y, t: 0, dur: 1.7 + 1.2 * cm2(), R: 150 * sz(cm2()), tk: 0, m: cm2() }); lensPulse(q.x, q.y, 220, .7, .8); snd.boom(); }
+      if ((G.spReq || pr(2)) && SHR.sp <= 0) { SHR.sp = .5 * cdm(); animPose('burst'); animZoom(.04); infuse(2); const q = aimPt(520); (bigRmb('shrine', sd()) ? [] : BD).push({ x: q.x, y: q.y, t: 0, dur: 1.7 + 1.2 * cm2(), R: 150 * sz(cm2()), tk: 0, m: cm2() }); lensPulse(q.x, q.y, 220, .7, .8); snd.boom(); }
       { const m = Math.max(SHR.cd, SHR.sp); SHR.cd = SHR.sp = m; }
-      if (pr(3) && rdy(3)) { use(3); cost(.02); SPR.push({ x: P.x, y: P.y, vx: c * 1000, vy: s * 1000, a: ang, life: .6, d: sd() * 3.4, hit: new Set<number>() }); snd.zap(); }
-      if (pr(4) && rdy(4)) { use(4); cost(.02); for (let k = -4; k <= 4; k++) { const a = ang + k * .075; NE.push({ x: P.x, y: P.y, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, a, life: .42, d: sd() * .7, hit: new Set<number>() }); } snd.zap(); }
-      if ((pr(5) || G.dashReq) && rdy(5)) { use(5); const q = aimPt(470); DS = { st: 0, t: 0, a: Math.atan2(q.y - P.y, q.x - P.x), L: Math.max(120, Math.hypot(q.x - P.x, q.y - P.y)), x0: P.x, y0: P.y, hit: new Set<number>() }; snd.whoosh(); }
-      if (pr(6) && rdy(6)) { use(6); SHR.sh = 40 + 6 * P.lv; SHR.shT = 7; snd.boom(); }
-      if (pr(7) && rdy(7)) { use(7); CLV.push({ x: P.x, y: P.y, a: ang, t: 0, R: 330, arc: 2.1, done: false }); snd.boom(); lensPulse(P.x + c * 150, P.y + s * 150, 230, .7, .5); }
-      if (pr(8) && rdy(8)) { use(8); const q = aimPt(480); TR.push({ x: q.x, y: q.y, t: 0, dur: 6, R: 190, tk: 0, s: Math.random() * 9 }); snd.boom(); }
-      if (pr(9) && rdy(9)) { use(9); cost(.02); const q = aimPt(480); BG.push({ x: q.x, y: q.y, t: 0, dur: 2.1, R: 330, tk: 0 }); snd.boom(); }
+      if (pr(3) && rdy(3)) { animPose('lance', ang); animKick(ang, 6); use(3); cost(.02); SPR.push({ x: P.x, y: P.y, vx: c * 1000, vy: s * 1000, a: ang, life: .6, d: sd() * 3.4, hit: new Set<number>() }); snd.zap(); }
+      if (pr(4) && rdy(4)) { animPose('shiver'); animKick(ang, 4); use(4); cost(.02); for (let k = -4; k <= 4; k++) { const a = ang + k * .075; NE.push({ x: P.x, y: P.y, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, a, life: .42, d: sd() * .7, hit: new Set<number>() }); } snd.zap(); }
+      if ((pr(5) || G.dashReq) && rdy(5)) { animPose('dash', ang); animKick(ang, 12); animZoom(.05); use(5); const q = aimPt(470); DS = { st: 0, t: 0, a: Math.atan2(q.y - P.y, q.x - P.x), L: Math.max(120, Math.hypot(q.x - P.x, q.y - P.y)), x0: P.x, y0: P.y, hit: new Set<number>() }; snd.whoosh(); }
+      if (pr(6) && rdy(6)) { animPose('brace'); animZoom(.04); use(6); SHR.sh = 40 + 6 * P.lv; SHR.shT = 7; snd.boom(); }
+      if (pr(7) && rdy(7)) { animPose('rend', ang); animKick(ang, 9); animZoom(.03); use(7); CLV.push({ x: P.x, y: P.y, a: ang, t: 0, R: 330, arc: 2.1, done: false }); snd.boom(); lensPulse(P.x + c * 150, P.y + s * 150, 230, .7, .5); }
+      if (pr(8) && rdy(8)) { animPose('stomp'); animZoom(.04); use(8); const q = aimPt(480); TR.push({ x: q.x, y: q.y, t: 0, dur: 6, R: 190, tk: 0, s: Math.random() * 9 }); snd.boom(); }
+      if (pr(9) && rdy(9)) { animPose('rise'); animZoom(.06); use(9); spawnGd('hellfire-pillar', P.x + c * 300, P.y + s * 300, { r: 260, speed: 1.1, max: 1 }); cost(.02); const q = aimPt(480); BG.push({ x: q.x, y: q.y, t: 0, dur: 2.1, R: 330, tk: 0 }); snd.boom(); }
     }
   }
   // ---- Black Flash lunge: charge → lunge → flash + Shrine blast ----

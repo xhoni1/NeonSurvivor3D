@@ -5,6 +5,9 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } from '.
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
+import { spawnGd, preloadGd } from './gdfx';
+import { sigImpact } from './sig';
+import { animPose, animKick, animZoom, animStop } from './anim';
 import { bigRmb } from './rmbx';
 import { PAL, crescent, sword, swordUp, spikes, ringBurst, gush, sigil, pop, beam, trail, impact, tickImpact, splat, lensPulse, lens, shellFx, runeRing, plasma } from './vfx';
 
@@ -30,7 +33,7 @@ const SW: any[] = [], WV: any[] = [], BC: any[] = [], TH: any[] = [], TD: any[] 
 function soft() { S.cd = S.comboT = S.sp = S.dc = S.save = 0; S.combo = S.cnt = 0; S.eyeT = 1; S.tide = 0; S.tideN = 0; S.eyeOn = 0; for (let i = 0; i < 10; i++) S.k[i] = 0; SW.length = WV.length = BC.length = TH.length = TD.length = TR.length = NV.length = 0; }
 export function resetSword() { S.on = false; S.st = 0; S.mast = 0; soft(); }
 export function keepSword() { if (S.on) soft(); }
-export function takeSword() { S.on = true; S.st = 2; while (FREE.includes(S.st + 1)) S.st++; G.blockSlot = 0; soft(); }
+export function takeSword() { preloadGd(['celestial-arrow-rain']); S.on = true; S.st = 2; while (FREE.includes(S.st + 1)) S.st++; G.blockSlot = 0; soft(); }
 export function evolveSword() { if (S.st < SSTAGES.length) { S.st++; while (FREE.includes(S.st + 1)) S.st++; } else S.mast++; }
 
 const cdm = () => cdMul() * Math.pow(.96, S.mast);
@@ -49,17 +52,18 @@ function hit(e: any, d: number, ox: number, oy: number, kb: number, thr = true) 
   hurt(e, d, ox, oy, kb); ctx.fx.burst(e.x, e.r, e.y, 4, 150, .35, 8, pal.core, 2, .5);
 }
 function dawnbreak(x: number, y: number, R: number, d: number) {
+  animStop(.07); sigImpact(x, y, R, pal);
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) { hit(e, d, x, y, 300, false); if (e.type < 4) e.hold = Math.max(e.hold || 0, .9); else e.sil = Math.max(e.sil, 1); } }
   NV.push({ x, y, R, t: 0, dur: .6, s: Math.random() * 9 }); addShock(x, y, 10, 800, 1.2, .6); V.shake = Math.max(V.shake, .7); gush(x, y, pal, 36, 400); impact(x, y, .09, pal); snd.boom();
 }
 
 function primary(a: number) { infuse(1);
-  S.comboT = 1.1; const k = S.combo; S.combo = (S.combo + 1) % 3; const cm = cm1(), d = sd() * cm, z = sz(cm);
+  S.comboT = 1.1; const k = S.combo; animPose(k < 2 ? 'slash' : 'lance', a); animKick(a, k < 2 ? 3 : 7); S.combo = (S.combo + 1) % 3; const cm = cm1(), d = sd() * cm, z = sz(cm);
   if (k < 2) { S.cd = .34 * cdm(); SW.push({ k: 'arc', a, dir: k ? -1 : 1, t: 0, dur: .3, d: k ? d * 1.05 : d, R: 165 * z, done: false }); }
   else { S.cd = .56 * cdm(); S.cnt++; SW.push({ k: 'thr', a, t: 0, dur: .38, d: d * 1.7, R: 330 * z, done: false, last: S.cnt }); }
   snd.zap();
 }
-function special() { infuse(2);
+function special() { infuse(2); animPose('rise');
   S.sp = S.spMax * cdm(); if (bigRmb('sword', sd())) return; lensPulse(AP.x, AP.y, 240, .8, .7); const m = cm2(); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
   const n = 1;
   for (let k = 0; k < n; k++) BC.push({ x: tx + (k ? rnd(-140, 140) : 0), y: ty + (k ? rnd(-140, 140) : 0), t: -k * .16, fall: .45, dur: 3.2, R: (k ? 150 : 200) * sz(m), d: sd() * (k ? 1.8 : 3) * m, landed: false, tk: 0, s: Math.random() * 9, k: 1 });
@@ -94,14 +98,14 @@ export function tickSword(dt: number) {
     hold('sword', dt, pal, ang, sd(), AP);
     if ((G.spReq || pr(2)) && S.sp <= 0) special();
     { const m = Math.max(S.cd, S.sp); S.cd = S.sp = m; }
-    if (pr(3) && rdy(3)) { use(3); for (let k = -1; k <= 1; k++) { const a = ang + k * .36; WV.push({ x: P.x + Math.cos(a) * 60, y: P.y + Math.sin(a) * 60, a, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: .85, d: sd() * .9, hit: new Set<number>() }); } snd.zap(); }
-    if (pr(4) && rdy(4)) { const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 450 * 450).slice(0, 6); if (tg.length) { use(4); for (const e of tg) { TH.push({ x1: P.x, y1: P.y, x2: e.x, y2: e.y, t: .25, seed: Math.random() * 99 }); hit(e, sd() * 1.1, P.x, P.y, 40, false); threads(e, sd()); } snd.zap(); } }
-    if (pr(5) && rdy(5)) { use(5); S.eyeOn = 7; snd.boom(); }
-    if (pr(6) && rdy(6)) { use(6); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 450) { tx = P.x + dx / l * 450; ty = P.y + dy / l * 450; } dawnbreak(tx, ty, 270, sd() * 1.6); }
-    if ((pr(7) || G.dashReq) && rdy(7)) { use(7); blink(); }
-    if (pr(8) && rdy(8)) { use(8); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
+    if (pr(3) && rdy(3)) { use(3); animPose('rend', ang); animKick(ang, 6); for (let k = -1; k <= 1; k++) { const a = ang + k * .36; WV.push({ x: P.x + Math.cos(a) * 60, y: P.y + Math.sin(a) * 60, a, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: .85, d: sd() * .9, hit: new Set<number>() }); } snd.zap(); }
+    if (pr(4) && rdy(4)) { animPose('shiver'); const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 450 * 450).slice(0, 6); if (tg.length) { use(4); for (const e of tg) { TH.push({ x1: P.x, y1: P.y, x2: e.x, y2: e.y, t: .25, seed: Math.random() * 99 }); hit(e, sd() * 1.1, P.x, P.y, 40, false); threads(e, sd()); } snd.zap(); } }
+    if (pr(5) && rdy(5)) { use(5); animPose('brace'); S.eyeOn = 7; snd.boom(); }
+    if (pr(6) && rdy(6)) { use(6); animPose('burst'); animZoom(.06); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 450) { tx = P.x + dx / l * 450; ty = P.y + dy / l * 450; } dawnbreak(tx, ty, 270, sd() * 1.6); }
+    if ((pr(7) || G.dashReq) && rdy(7)) { use(7); animPose('dash', ang); animKick(ang, 10); animZoom(.04); blink(); }
+    if (pr(8) && rdy(8)) { use(8); animPose('stomp'); animZoom(.05); let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 520) { tx = P.x + dx / l * 520; ty = P.y + dy / l * 520; }
       for (let k = 0; k < 5; k++) BC.push({ x: tx + (k ? rnd(-170, 170) : 0), y: ty + (k ? rnd(-170, 170) : 0), t: -k * .16, fall: .45, dur: 3, R: 140, d: sd() * 1.8, landed: false, tk: 0, s: Math.random() * 9, k: 1 }); snd.boom(); }
-    if (pr(9) && rdy(9)) { use(9); S.tideN = 4; S.tide = 0; }
+    if (pr(9) && rdy(9)) { use(9); animPose('brace'); animZoom(.05); S.tideN = 4; S.tide = 0; }
     if (S.tideN > 0) { S.tide -= dt; if (S.tide <= 0) { S.tide = .55; S.tideN--; TD.push({ t: 0, dur: .9, R: 150, done: false, s: Math.random() * 9 }); } }
   }
   // swings
@@ -152,7 +156,7 @@ export function tickSword(dt: number) {
     const k = b.k, len = 190 * k;
     if (b.t < b.fall) { const u = b.t / b.fall; sigil(b.x, b.y, b.R * (.4 + .6 * u), pal, .35 + .5 * u, b.s, T * 2); swordUp(b.x, b.y, 620 * Math.pow(1 - u, 2), len, pal, .6 + .4 * u, k, T);
       if (b.big) { lens(b.x, b.y, b.R * .9, .7 * u); runeRing(b.x, b.y, b.R * .6, .3 + .5 * u, pal, T, 12, b.s); fx.pil(b.x, b.y, 40 + 60 * u, 900, pal.core, .25 * u, T, 5); if (Math.random() < .8) { const a = Math.random() * TAU, r = b.R * Math.random(); fx.p(b.x + Math.cos(a) * r, 700 * (1 - u) * Math.random(), b.y + Math.sin(a) * r, 0, -200, 0, .6, 16, pal.hot, 4, 0, 0, u); } } }
-    else { if (!b.landed && play) { b.landed = true;
+    else { if (!b.landed && play) { b.landed = true; if (b.k === 1 && !b.rain) { b.rain = 1; spawnGd('celestial-arrow-rain', b.x, b.y, { r: 330, color: '#ffe3a0', speed: 1.1, max: 2 }); } sigImpact(b.x, b.y, b.R, pal, !!b.big); animStop(b.big ? .1 : .05); animZoom(b.big ? .08 : .04);
         for (const e of E) { if (e.dead) continue; const dx = e.x - b.x, dy = e.y - b.y; if (dx * dx + dy * dy < (b.R + e.r) ** 2) { hit(e, b.d, b.x, b.y, 260, false); if (e.type < 4) e.hold = Math.max(e.hold || 0, .9); else e.sil = Math.max(e.sil, 1); } }
         NV.push({ x: b.x, y: b.y, R: b.R * 1.15, t: 0, dur: .6, s: b.s }); addShock(b.x, b.y, 10, b.big ? 1300 : 650, b.big ? 1.6 : 1, .6); V.shake = Math.max(V.shake, b.big ? 1.2 : .6); gush(b.x, b.y, pal, b.big ? 70 : 30, b.big ? 520 : 340); splat(b.x, b.y, b.R * .6, pal); impact(b.x, b.y, b.big ? .13 : .08, pal); snd.boom(); if (b.big) { V.flash = 1; shellFx(b.x, b.y, b.R * .9, pal, 2.2, 3); lensPulse(b.x, b.y, b.R * 1.6, 1.2, .9); for (let q = 0; q < 36; q++) { const a = Math.random() * TAU, sp = 220 + Math.random() * 420; fx.p(b.x, 14, b.y, Math.cos(a) * sp, 80 + Math.random() * 260, Math.sin(a) * sp, 1.4, 14 + Math.random() * 16, pal.hot, 5 + Math.random() * .95, .6, -260, 1); if (q < 18) fx.p(b.x, 20, b.y, Math.cos(a) * sp * .7, 60 + Math.random() * 120, Math.sin(a) * sp * .7, 1, 22, pal.hot, 4, .5, 0, 1); } } }
       const live = Math.max(0, Math.min(1, (b.dur - b.t) * 2));

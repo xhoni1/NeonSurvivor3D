@@ -27,6 +27,20 @@ Per-power `FREE` = slots unlocked from the start; `rdy(n)` honours it; `evolveâ€
 | Mia | 5 Dimensional Step | 6 Energy Absorption | [5,6] | `mAbsorb`; Void Orb/telekinesis hold, Black Hole, Constellation Lance, Void Illusions, Void Dragon, Shadow Phoenix, Star Devourer |
 | Aethora | 5 Soul Walk | 4 Soul Shield | [4,5] | `aAbsorb`; RMB hold = Soul Harvest (ring of giant ghost hands, 14 targets); LMB hold = soul clock; 3 Life Drain, 6 Restless Legion, 7 Hourglass Stasis, 8 Wailing Banshee, 9 Reaping |
 
+| Void Reaper | 5 Saw Rush | 4 Saw Ward | [4,5] | `rAbsorb`; DEVOURED meter (`RV`, `(G as any).rvGain`); LMB hold = Whirling Saw; ult 13 Serrated Cataclysm (diamond frames + ring saw + `thousand-slashes`, anchored 480 ahead) |
+| Shadow Paragon | 5 Void Step | 4 Black Halo Core | [4,5] | `pAbsorb`; Null Marks (`(G as any).pgMark`); LMB hold = Null Barrage; ult 14 Null Erase |
+| NullStar | 5 Star Step | 4 Star Guard | [4,5] | `nsAbsorb`; meteor marks resonate; LMB hold = Starfall Barrage; RMB big = Awakened Nullstrike; ult 15 Awakening (anchored 520 ahead; uses black-hole/dimensional-rend/dark-gravity-sphere library effects) |
+
+## Rework recipe (v0.32) â€” do this for every power, one at a time
+1. Read the power's flourishes in `tfx.ts` (`T('power3..9')`), its module, its LMB/RMB-hold branches in `holds.ts` and `rmbx.ts`, and its ult. Remove shared look (`tCage`, `tOrbit`, `tNova`, `tFan`, `tDash`, `tSweep`, `tWall`, `tImplode`) where it feels copy-paste; give the power ONE visual language and write 2-4 new primitives for it in `sig.ts` (queued `sigX`, drawn in `tickSig`).
+2. Pick 1 library effect for a hero moment (RMB or one technique), anchored AT the target or ahead of the player, never on the player. Vendor it in `src/vendor/gdfx/` (copy from `References/.../downloads/effects/`), add its radius to `NOM` in `gdfx.ts`, `preloadGd` in `takeX()`. Continuous effects need `life` (seconds) in `spawnGd` or they run 30s.
+3. Animation: `animPose/animKick/animZoom` on every LMB/RMB cast and techniques 3-9; `animStop` (hit-stop) + `animZoom` on big impacts/ults; `animSlow` once before an ult's final blow.
+4. Ground damage by CHOICE: `sigImpact` on real impacts (LMB end, RMB collapse, big technique landings, ult finale heavy), `sigGash` along cut/lance paths. Holds: add the kind to `GROUNDED` in `holds.ts` only if it suits (owner said no for black holes, space tears, ghost clock). Skip sweeping waves, walls, shields.
+5. Refine the charged RMB (charge-up visuals + release) so it does not look like a plain beam/line; keep brightness moderate (owner dimmed Dust RMB and ult once).
+6. Cap radii (~300) and keep alpha moderate; check ult coverage of the screen centre.
+7. `node tools/check.mjs`, Python regex undefined-call check, copy builds, report built vs verified. Wait for the owner's test.
+Per-power signature languages already used: Claws blood veins/thorns; Esperanza rays/feathers; Shrine torii/slashes/embers; Void tears/pull; Space panes/shards/portals; Dust sand spirals/cubes/wave; Aethora hands/wisps; Mia stars+threads (rings kept); Reaper serrated blades; Paragon ink threads and null cracks (planned); NullStar specks and black stars.
+
 ## Charged RMB specials (`src/rmbx.ts`) and Mia/Aethora (v0.31)
 Charged RMB (hold, release): Claws Crimson Coronation (3 rings of blood thorns, heals), Esperanza Dawn Rain (34 falling swords + colossal sword), Void Sovereign Abyssal Maw (pit + chains + eruption), Space Law Dimensional Fold (4 reality cuts), Dust Cube Storm (cube tornado), Shrine Dismantle Storm (cut hail + cross-cut), Mia Galactic Triad (3 orbiting black holes merge), Aethora Soul Harvest (ring of giant ghost hands).
 

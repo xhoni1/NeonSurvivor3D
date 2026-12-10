@@ -22,6 +22,11 @@ Repo: `git@github.com:xhoni1/NeonSurvivor3D.git` (SSH key per PC). Commit/push O
 ## Adding a change checklist
 1. Edit source. 2. `node tools/check.mjs`. 3. Add NOTES entry in `src/ui.ts`. 4. Copy to `Play/`. 5. Report verified vs not. 6. Update this handoff folder only when the owner asks.
 
+## v0.32 additions
+- New modules `anim`, `sig`, `gdfx` are in the bundler `order` (see 03). Vendored library effects live in `src/vendor/gdfx/*.js` and are embedded automatically by the bundler; to use another library effect copy it from `References/00GameDevs-VFX-Library/downloads/effects/<id>.js`, add its radius to `NOM` in `src/gdfx.ts`, and `preloadGd([id])` in the power's `take…()`.
+- Browser test recipe used this session (only with owner OK): copy `Exports/NeonSurvivor3D.html` to the scratchpad as `site/index.html`, put `launch.json` in the PARENT folder `Claude folder/.claude/` with `sh -c "cd <site> && exec python3 -m http.server 8123"`, delete the launch.json afterwards.
+- Python regex check for undefined call names (check.mjs does not catch them) is worth running after big edits.
+
 ## Pitfalls learned
 - Never put a `//` comment mid-line before more code on the same line (it swallowed code once); use `/* */`.
 - A module may import only EARLIER modules in the bundler `order` (no cycles). New powers go after `shrine`/previous powers and before `ults`.

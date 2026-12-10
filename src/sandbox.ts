@@ -3,7 +3,7 @@ import { G } from './core';
 import { UD } from './ults';
 import { WD, sbPower, sbUlt, sbInfuse, sbClearInf, sbSpawn, sbClear, sbRefresh, sbToggle } from './game';
 
-const POW: [string, string][] = [['none', 'Blank (no attacks, test infusions only)'], ['claws', 'Claws of Anguish'], ['sword', 'Esperanza'], ['void', 'Void Sovereign'], ['space', 'Space Law'], ['dust', 'Dust Release'], ['shrine', 'Cursed Blood Shrine'], ['mia', 'Mia, the Cosmic Enchantress'], ['aethora', 'Aethora, Soul Manipulation']];
+const POW: [string, string][] = [['none', 'Blank (no attacks, test infusions only)'], ['claws', 'Claws of Anguish'], ['sword', 'Esperanza'], ['void', 'Void Sovereign'], ['space', 'Space Law'], ['dust', 'Dust Release'], ['shrine', 'Cursed Blood Shrine'], ['mia', 'Mia, the Cosmic Enchantress'], ['aethora', 'Aethora, Soul Manipulation'], ['reaper', 'Void Reaper'], ['paragon', 'Shadow Paragon'], ['nullstar', 'NullStar']];
 let box: HTMLElement | null = null, selInf = 'chain', selSlot = 1, selLv = 3, lastT = 0, lastD = 0, dps = 0, timer: any = 0;
 
 const CSS = `#sb{position:fixed;left:8px;top:8px;width:236px;max-height:calc(100vh - 16px);overflow:auto;z-index:30;background:rgba(8,8,12,.92);border:1px solid rgba(201,168,92,.45);font:12px Georgia,serif;color:#e8e0cc;padding:8px 10px;pointer-events:auto;user-select:none}

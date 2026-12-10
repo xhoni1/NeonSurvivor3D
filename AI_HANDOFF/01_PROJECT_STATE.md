@@ -1,9 +1,9 @@
-# Project state — version 0.31 (last updated 10 Dec 2026)
+# Project state — version 0.32 (last updated 10 Dec 2026)
 
 ## What the game is
 One main power per run (+ one ultimate), 9 numbered techniques per power unlocked by levelling, LMB tap = technique 1, LMB hold = per-power channel (shares a focus pool), RMB = technique 2 (hold to charge), shared LMB/RMB cooldown, Shift = dash, **E = block**, Space/Q = ultimate, F = auto-aim, mouse wheel zoom. **Rebirth** (first rebirth of a run at level 20, later ones at level 30; `rbReq()` in `core.ts`, `G.rbRun` resets on a new run) grants **one infusion** each time (no slot unlocking); an infusion is auto-attached to BOTH LMB and RMB (`INF[id] = 12`), is kept through rebirth and resets on a new run. Infusions: 12 old weapons, 36 named fusions; each infusion level adds +18% damage to everything. Enemy scaling per rebirth: HP +18%, damage +5%, speed +2%, spawn rate +7%. A sandbox arena exists for testing (pick a power, spawn dummies/swarms, attach infusions, god mode, no cooldowns).
 
-## Powers (8)
+## Powers (11)
 | Power | File | Palette key | Ultimate id |
 |---|---|---|---|
 | Claws of Anguish (blood) | `src/claws.ts` | `PAL.blood` | 5 (Queen of Anguish) |
@@ -14,6 +14,9 @@ One main power per run (+ one ultimate), 9 numbered techniques per power unlocke
 | Cursed Blood Shrine (Sukuna-style) | `src/shrine.ts` | `PAL.shrine` | 10 (Malevolent Shrine) |
 | **Mia, the Cosmic Enchantress** (new) | `src/mia.ts` | `PAL.mia` | 11 (Beyond All) |
 | **Aethora, Soul Manipulation** (new) | `src/aethora.ts` | `PAL.aethora` | 12 (Midnight) |
+| **Void Reaper** (mana devourer, serrated light blades) | `src/reaper.ts` | `PAL.reaper` | 13 (Serrated Cataclysm) |
+| **Shadow Paragon** (living-ink assassin) | `src/paragon.ts` | `PAL.paragon` | 14 (Null Erase) |
+| **NullStar** (celestial sword, black stars) | `src/nullstar.ts` | `PAL.nullstar` | 15 (Awakening) |
 Generic ultimates: 0 Neon Slash, 1 Orbital Strike, 2 Void Collapse, 3 Celestial Ascension, 4 Faded: Global Erasure. Defined in `UD` (`src/ults.ts`); chosen per power in `game.ts` (`rid`).
 
 ## What was done in this project's life on this Mac (all in v0.29–v0.30)
@@ -41,7 +44,32 @@ Generic ultimates: 0 Neon Slash, 1 Orbital Strike, 2 Void Collapse, 3 Celestial 
 - **Mia**: Galactic Triad charged RMB; Beyond All buffed (faster meteors, black holes, double dragons, bigger finale).
 - Brightness pipeline: see v0.31 summary above (shader shoulder, bloom 0.3, infusion dimming, de-whitened palettes).
 
+## v0.32 summary (rework session)
+- **New powers** Void Reaper, Shadow Paragon, NullStar (all 9 techniques, LMB hold, RMB hold, ultimate each). Absorb chain in `game.ts`: `nsAbsorb(pAbsorb(rAbsorb(aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))))))))`. `killHooks` in `core.ts` (kill callbacks). Cross-module hold hooks `(G as any).rvGain`, `(G as any).pgMark`.
+- **00GameDevs VFX library** (MIT, `References/00GameDevs-VFX-Library/`, 144 assets) is wired through `src/gdfx.ts` + `src/vendor/gdfx/*.js` (see 03). Used for a few hero moments only.
+- **Rework layer** (new): `src/sig.ts` (power-specific signature effects + ground damage), `src/anim.ts` (attack animation: core poses, camera kick/zoom, hit-stop, slow-mo). See 03 and 04.
+- Black-frame and white-out fixes in NullStar (removed `starblade-cataclysm` and `dark-annihilation-beam` uses; reduced ult brightness); ult/library effects re-anchored away from the player.
+
+## Rework status (one power at a time; owner approves each by playing it)
+| Power | Status |
+|---|---|
+| Claws of Anguish | DONE (veins, thorns, drain drops, spray; magma-fissure on Prison; poses; ground scars + gashes; hold scars floor) |
+| Esperanza | DONE (sunburst rays, feathers, blink blade; celestial-arrow-rain on Sword Rain; poses; scars/gashes) |
+| Cursed Blood Shrine | DONE (torii gates, cleave slashes, embers; hellfire-pillar on Barrage; poses; scars/gashes) |
+| Void Sovereign | DONE (space tears, inward pull; darkchain-detonation on Black Hole; poses; scars; LMB hold intentionally has NO ground cracks) |
+| Space Law | DONE (cut-space panes, glass shards, portals; hyperdimensional-meteor-arrow on Erase; RMB Dimensional Fold rebuilt with jagged tears, shards, floor gashes, closing panes; hold has no ground cracks) |
+| Dust Release | DONE (sand spirals, falling cubes, sand wave; lightning-fire-tornado on charged RMB; ult got edge spirals, cube rain, shedding grains, closing sand, slow-mo; Jinton laser gets sand helices + burn at first hit; RMB hold and ult dimmed on request) |
+| Aethora | DONE (ghost hands, soul wisps; soul-siphon on Soul Harvest; charged RMB rebuilt with big ghost hands that close into fists + rising soul ribbons; ult gets hand ring + slow-mo + slam impact) |
+| Mia | DONE (stars joined by gold threads, hexagram, star lines; doomsday-meteor on Phoenix dive; ground impact lives in her `blast()` helper; owner: "good") |
+| Shadow Paragon | TODO (still on shared flourishes in `tfx.ts` lines `paragon3-9`) |
+| Void Reaper | TODO polish (serrated style built; `reaper3-9` still shared flourishes; needs poses, hit-stop, ground damage) |
+| NullStar | TODO polish (same as Reaper; `nullstar3-9`) |
+| Ultimates pass | TODO: 16 ults. Check rune-ring look, screen coverage (Aethora tornado, Dust cube, Space crunch 520 are big and centred on the player), animation/hit-stop/ground damage. Already moved off the player: Serrated Cataclysm, Awakening, Null Erase |
+| Infusion powers (16) | TODO, 4 batches: projectiles (Magic Bolt, Spectral Spears, Boomerang Axe, Seeker Orbs), areas (Shockwave, Frost Aura, Gravity Well, Aegis Dome), strikes (Light Pillar, Meteor Storm, Glyph Mines, Signal Drop), lightning/living (Chain Lightning, Storm Serpent, Orbit Blades, Frequency Drain). Never touch Storm Lightning. Not yet inspected |
+| Optional | AfterimagePass (screen ghost trails) for dashes; ground cracks on the skipped holds (Void LMB, Space tear, Aethora clock) only if the owner asks |
+
 ## Verification status (be honest about this)
+**v0.32: NOTHING of the rework was run in a browser.** Everything below the v0.32 line is built and passes `node tools/check.mjs` and a Python regex check for undefined call names, but is unverified visually. Library-effect sizes (`NOM` in `gdfx.ts`) for magma-fissure 9, celestial-arrow-rain 10, hellfire-pillar 8, darkchain-detonation 8, hyperdimensional-meteor-arrow 10, lightning-fire-tornado 6, soul-siphon 7, doomsday-meteor 12 are GUESSES. Likely tuning needs: scale/orientation of those, ground-scar density on fast-hitting powers, portal dark mouth visibility on a dark floor, brightness of new ults.
 | Item | Status |
 |---|---|
 | `node tools/check.mjs` syntax/imports | passes (SYNTAX_OK, IMPORTS_OK) |
@@ -60,6 +88,7 @@ Generic ultimates: 0 Neon Slash, 1 Orbital Strike, 2 Void Collapse, 3 Celestial 
 | Shader compile on other GPUs / Windows | unknown |
 
 ## Open issues / ideas
+- v0.32: see "Rework status" for the remaining list. The owner may ask to tune sizes/brightness of any v0.32 effect after playing.
 - **Aethora RMB freeze/cancel**: believed fixed (`ghost` -> `specter`); if it still happens ask for the `[Aethora]` console line. Common trap: duplicate export names in `vfx.ts` (the last declaration wins silently; `node tools/check.mjs` does not catch it).
 - Ultimates of the older powers were not buffed; the owner said "the ult feels weak" about Mia/Aethora only.
 - Brightness may still need tuning (shader numbers in `post.frag.glsl`, palettes in `vfx.ts`).
