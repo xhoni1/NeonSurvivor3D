@@ -24,6 +24,11 @@ Per-power `FREE` = slots unlocked from the start; `rdy(n)` honours it; `evolve�
 | Space Law | 5 Spatial Translation | 3 Spatial Barrier | [3,5] | Absolute Positioning makes 1/4 teleports free |
 | Dust Release | none | 8 Disintegration Barrier | [8] | `dAbsorb` |
 | Cursed Blood Shrine | 5 Black Flash lunge | 6 Blood Shield | [5,6] | `shAbsorb` |
+| Mia | 5 Dimensional Step | 6 Energy Absorption | [5,6] | `mAbsorb`; Void Orb/telekinesis hold, Black Hole, Constellation Lance, Void Illusions, Void Dragon, Shadow Phoenix, Star Devourer |
+| Aethora | 5 Soul Walk | 4 Soul Shield | [4,5] | `aAbsorb`; RMB hold = Soul Harvest (ring of giant ghost hands, 14 targets); LMB hold = soul clock; 3 Life Drain, 6 Restless Legion, 7 Hourglass Stasis, 8 Wailing Banshee, 9 Reaping |
+
+## Mia and Aethora (v0.31)
+Both follow the module anatomy above. Mia: `PAL.mia` core [2.0,.06,.3] mid [.7,.01,.17] hot [3.0,2.0,1.05] (crimson, black, gold). Aethora: `PAL.aethora` core [.2,2.2,.55] mid [.03,.7,.2] hot [3.0,2.4,.8] (toxic green, black, gold). Absorb chain in `game.ts` (enemy hit): `aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg))))))`. Ultimates: id 11 Beyond All (eclipse, meteors, void dragons, a phoenix, final collapse), id 12 Midnight (sky clock tolls, legion waves, ghost thralls, banshee scream + 12 hunting spirits at the end). Both set `G.blockSlot` in `take…()` (Mia 6, Aethora 4). Mia hold (holds.ts `'mia'`): 5 orbs + pentagram constellation; Aethora hold (`'aethora'`): clock whose minute hand rips souls. Shared cooldown pattern: `rdy(n)`/`use(n)` with `KCD` base cooldowns. `FREE` lists: Mia [5,6], Aethora [4,5].
 
 ## Cursed Blood Shrine (Sukuna-style) — design
 Palette `PAL.shrine` = core [2.3,.02,.1], mid [.8,0,.07], hot [2.6,.5,.38] (deep blood red, black ink, small white-hot accents). Colour 0xe0143c. File `src/shrine.ts` (+ `holds.ts` branch, `vfx.ts` slash, `tfx.ts` lines, `ults.ts` id 10).

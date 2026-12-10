@@ -12,6 +12,16 @@
 - Created this `AI_HANDOFF/` folder.
 - State at end: v0.30, `Play/PLAY ASCENDANT.html` up to date with all of the above, check passes. Not run-tested: hit/kill feedback, dash/block unlock, Shrine visuals after rework.
 
+## 2026-12-10 (later) — Mac session continued (v0.31)
+- Set up git/GitHub (SSH, Pages) at the owner's request; pushed several times on request.
+- Infusions: every rebirth gives one infusion, auto-mixed on LMB+RMB; later made infusions add +18% damage per level. Rebirth: level 20 first, 30 later; enemy scaling softened; fixed rebirth button click mismatch (`rbReq()`).
+- Queen of Anguish ultimate reworked (buffed). Added `E` block help text.
+- New powers: Mia (stages 1-3 completed in one go after the owner noticed 3–9 were missing) and Aethora (plan approved; stage 1 then all 9 techniques, charged RMB Soul Harvest, Midnight ultimate). New shared effects listed in 03.
+- Aethora RMB freeze reported by the owner: could not find the cause by reading; added try/catch + console logging and removed angle `while` loops. UNRESOLVED.
+- Brightness: palette de-whitening, infusion dimming, shader shoulder, bloom 0.3. Browser-checked once (Space Law Teleport + Meteor).
+- Cleanup: deleted `_to_delete_ns3d.tgz`, `.DS_Store`; pushed commit `56c56b4`. This handoff was updated afterwards (owner asked); that edit is not committed until the owner says so.
+- State at end: v0.31 built and pushed; `Play/` and `docs/` match `Exports/`.
+
 ---
 ### Update protocol (for the AI that is asked to update this folder)
 1. Append a dated entry above this line: what changed, why, files touched, what is verified vs not.

@@ -9,5 +9,9 @@
 - Do not touch the Storm Lightning infusion.
 - The owner may switch between several PCs and several AIs. Keep this folder accurate when told to update it.
 - Reference material: the owner supplies character sheets as images (e.g. a "Yuji Modulo / Cursed Blood Shrine" sheet, which became the Cursed Blood Shrine power; the owner clarified it is really Sukuna-style: Dismantle, Cleave, Malevolent Shrine).
-- Owner wants more powers added over time; each new power should be a full module (9 techniques + hold channel + ultimate).
+- Owner wants more powers added over time; each new power must be a full module: **all 9 hotkey techniques (they complained when Mia and Aethora first shipped without 3–9)**, a special LMB hold, a **special RMB hold (not just a bigger RMB)**, and an ultimate. **Add creative effects for every new power**; plan first (owner replies "aprove"), build in stages, stop for their test.
+- Git: commit and push only when asked ("push git" / "Yes, push it"). Never use passwords or tokens pasted in chat (they did this twice; the answer was to decline and use SSH).
+- Owner reports bugs tersely ("aethora rmb crashes the game"); fix from the code, add safety nets, and ask for the console error only if the cause cannot be found.
+- Brightness: the owner dislikes washed-out near-white effects, especially when infusions are mixed.
+- Owner gave OK for a short browser check twice (particle upgrade; effects/brightness check). Without an explicit OK do not browser-test.
 - Formatting for replies: short summary of what changed, what was/wasn't verified, and one clear question only when a decision is needed.

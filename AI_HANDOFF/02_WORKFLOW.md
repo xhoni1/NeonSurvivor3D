@@ -17,12 +17,15 @@ WASD move · mouse aim · LMB tap = tech 1 / hold = channel · RMB = tech 2 (hol
 Key handling: `main.ts` keydown pushes digits into `G.cast`; modules read it via `pr(n)`. E pushes `G.blockSlot` (set by each power's `take…()`).
 
 ## Git
-Repo: `git@github.com:xhoni1/NeonSurvivor3D.git` (SSH key per PC). Commit/push ONLY when the owner asks. Never use passwords/tokens pasted in chat.
+Repo: `git@github.com:xhoni1/NeonSurvivor3D.git` (SSH key per PC). Commit/push ONLY when the owner asks (they say e.g. "push git"). Commits end with the Co-Authored-By line. Pages: `docs/index.html` is a copy of the build (copy it on release along with `Play/PLAY ASCENDANT.html`). Never use passwords/tokens pasted in chat.
 
 ## Adding a change checklist
 1. Edit source. 2. `node tools/check.mjs`. 3. Add NOTES entry in `src/ui.ts`. 4. Copy to `Play/`. 5. Report verified vs not. 6. Update this handoff folder only when the owner asks.
 
 ## Pitfalls learned
+- Never put a `//` comment mid-line before more code on the same line (it swallowed code once); use `/* */`.
+- A module may import only EARLIER modules in the bundler `order` (no cycles). New powers go after `shrine`/previous powers and before `ults`.
+- The preview/browser server cannot read ~/Desktop on macOS: serve a copy from the scratchpad (see 00).
 - Ground plane is **XZ**; game "y" goes into the `z` argument of draw calls. Height above ground is the draw call's `y`.
 - BSD `sed -i` on macOS needs `-i ''`; prefer small Python scripts for multi-line edits.
 - File paths contain a space (`Claude folder`) — quote them.

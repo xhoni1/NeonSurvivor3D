@@ -19,17 +19,19 @@ Then (as needed): `../docs/engine-guide.md` (long engine manual), `../docs/fusio
 - **Do not modify the Storm Lightning infusion.** The owner said: "dont tinker storm lighting".
 - **Do not run browser tests unless the owner says so** (they burn usage). The owner playtests and reports. Only the cheap build check is always allowed: `node tools/check.mjs`. If a report is too vague to fix from the code, ask permission before opening the browser.
 - Keep usage moderate: read only the files you need, avoid long page dumps, prefer targeted edits.
-- Every game change adds an entry to `NOTES` at the top of `src/ui.ts` (bump version, tag NEW / CHANGED / FIXED, short lines). Current version: **0.30**.
+- Every game change adds an entry to `NOTES` at the top of `src/ui.ts` (bump version, tag NEW / CHANGED / FIXED, short lines). Current version: **0.31**.
 - After every build, copy `Exports/NeonSurvivor3D.html` to `Play/PLAY ASCENDANT.html` (the file the owner opens).
+- **Every NEW power must ship complete:** a module with all **9 hotkey techniques** (3–9 must exist; dash + block in `FREE`), a **special LMB hold** AND a **special RMB hold** (the charged RMB must be a different attack, not just a bigger RMB: see Aethora's Soul Harvest), a full ultimate, and **creative, original effects** (new shared helpers in `vfx.ts`, nothing copy-pasted from other powers). Plan first, wait for approval, build in stages, stop for the owner's test.
+- **Infusions stack damage:** every infusion level adds +18% to ALL damage (`G.infDmg`, `syncInf()` in `fuse.ts`, applied in `hurt`). Do not revert to effect-only stacking.
 - Be honest in reports: say what was verified and what was not.
 
 ## Quick commands (run from the project root `NeonSurvivor3D/`)
 ```bash
 node tools/check.mjs                                   # bundle -> Exports/NeonSurvivor3D.html + syntax + import-order checks
 cp Exports/NeonSurvivor3D.html "Play/PLAY ASCENDANT.html"   # (Windows: copy ... )
-python3 -m http.server 8765 --directory Exports        # optional: serve for browser testing (only when the owner allows testing)
+# Browser testing (ONLY when the owner allows): the preview server cannot read ~/Desktop (macOS privacy), so copy the build to a non-Desktop folder and serve it from there, e.g. copy docs/index.html to the session scratchpad and run python3 -m http.server there. launch.json must sit in the PARENT folder of the project ("Claude folder/.claude/launch.json").
 ```
 Success output of the check: `SYNTAX_OK` and `IMPORTS_OK (type-only Enemy ignored)`. These do NOT validate GLSL shaders.
 
 ## When the owner says "update the handoff folder"
-Follow `06_SESSION_LOG.md` footer protocol: append a dated entry to the log, refresh `01_PROJECT_STATE.md` (version, status table, verified/unverified, open issues) and any of 03/04 that changed. Do not update this folder on your own; the owner triggers it to save usage.
+Follow `06_SESSION_LOG.md` footer protocol (last updated 10 Dec 2026, after v0.31): append a dated entry to the log, refresh `01_PROJECT_STATE.md` (version, status table, verified/unverified, open issues) and any of 03/04 that changed. Do not update this folder on your own; the owner triggers it to save usage.
