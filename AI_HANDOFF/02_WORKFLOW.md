@@ -5,7 +5,7 @@
 - New module? Add it to `order` (Shrine sits after `dust` and before `ults`).
 - `node tools/check.mjs` = bundle + syntax check + import-order check. Prints `SYNTAX_OK`, `IMPORTS_OK`.
 - Vite config also exists (`npm run dev` / `npm run build`) but the offline bundle is what the owner plays.
-- Release: copy `Exports/NeonSurvivor3D.html` -> `Play/PLAY ASCENDANT.html`. Windows alternative: `build.cmd`.
+- Release: copy `Exports/NeonSurvivor3D.html` -> `Play/PLAY ASCENDANT.html` AND -> `docs/index.html` (GitHub Pages serves `docs/` at https://xhoni1.github.io/NeonSurvivor3D/ once Pages is enabled in repo Settings, branch `main`, folder `/docs`). Windows alternative: `build.cmd`.
 
 ## Running to look at it
 - Owner: opens `Play/PLAY ASCENDANT.html` in a browser (macOS: double-click or `open`). Choose **Sandbox arena** to test a power.
@@ -15,6 +15,9 @@
 ## Controls reference
 WASD move · mouse aim · LMB tap = tech 1 / hold = channel · RMB = tech 2 (hold to charge) · 1–9 techniques · Shift dash · E block · Space/Q ultimate · F auto-aim · wheel zoom · Esc/P pause.
 Key handling: `main.ts` keydown pushes digits into `G.cast`; modules read it via `pr(n)`. E pushes `G.blockSlot` (set by each power's `take…()`).
+
+## Git
+Repo: `git@github.com:xhoni1/NeonSurvivor3D.git` (SSH key per PC). Commit/push ONLY when the owner asks. Never use passwords/tokens pasted in chat.
 
 ## Adding a change checklist
 1. Edit source. 2. `node tools/check.mjs`. 3. Add NOTES entry in `src/ui.ts`. 4. Copy to `Play/`. 5. Report verified vs not. 6. Update this handoff folder only when the owner asks.
