@@ -33,5 +33,8 @@ cp Exports/NeonSurvivor3D.html "Play/PLAY ASCENDANT.html"   # (Windows: copy ...
 ```
 Success output of the check: `SYNTAX_OK` and `IMPORTS_OK (type-only Enemy ignored)`. These do NOT validate GLSL shaders.
 
+## When the owner says "push git"
+The owner's standing rule: "push git" means update EVERYTHING that needs it first (this handoff folder: 01 state/verification/open issues, 03/04 if engine or powers changed, 06 session log; the NOTES entry in `src/ui.ts`; copy the build to `Play/` and `docs/index.html`; run `node tools/check.mjs`), then commit and push. Do not ask first.
+
 ## When the owner says "update the handoff folder"
 Follow `06_SESSION_LOG.md` footer protocol (last updated 10 Dec 2026, after v0.31): append a dated entry to the log, refresh `01_PROJECT_STATE.md` (version, status table, verified/unverified, open issues) and any of 03/04 that changed. Do not update this folder on your own; the owner triggers it to save usage.

@@ -151,12 +151,12 @@ export function clockFace(x: number, y: number, R: number, pal: Pal, a = 1, t = 
 }
 /** Soul wisps: green flames torn out of enemies that curl through the air back to the caster. tickWisps returns the healing (fraction of max HP) delivered this frame. */
 const wisps: any[] = [];
-export function soulWisp(x: number, y: number, heal = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, s: Math.random() * 6.28 }); }
+export function soulWisp(x: number, y: number, heal = 0, xp = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, xp, s: Math.random() * 6.28 }); else if (xp && G.addXp) G.addXp(xp); }
 export function clearWisps() { wisps.length = 0; }
 export function tickWisps(dt: number, tx: number, ty: number): number {
   const f = fx(), pal = PAL.aethora; let heal = 0;
   for (let i = wisps.length - 1; i >= 0; i--) {
-    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
+    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; if (w.xp && G.addXp) G.addXp(w.xp); f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
     const pt = (uu: number) => { const e = uu * uu * (3 - 2 * uu), dx = tx - w.x0, dy = ty - w.y0, L = Math.hypot(dx, dy) || 1, cur = Math.sin(uu * Math.PI) * 80 * Math.cos(w.s); return [w.x0 + dx * e - dy / L * cur, 22 + Math.sin(uu * Math.PI) * 70, w.y0 + dy * e + dx / L * cur]; };
     const tr: number[] = []; for (let k = 6; k >= 0; k--) { const q = pt(Math.max(0, u - k * .045)); tr.push(q[0], q[1], q[2]); }
     f.rib(tr, 1, 13, pal.mid, .55, 0, 0); f.rib(tr, 1, 6, pal.core, .9, 0, 0); const h = pt(u); f.p(h[0], h[1], h[2], 0, 0, 0, .1, 26, pal.hot, 0, 0, 0, 1); f.p(h[0], h[1] + 4, h[2], 0, 0, 0, .1, 12, [3, 3, 3], 0, 0, 0, 1);

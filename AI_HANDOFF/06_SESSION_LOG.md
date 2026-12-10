@@ -22,6 +22,13 @@
 - Cleanup: deleted `_to_delete_ns3d.tgz`, `.DS_Store`; pushed commit `56c56b4`. This handoff was updated afterwards (owner asked); that edit is not committed until the owner says so.
 - State at end: v0.31 built and pushed; `Play/` and `docs/` match `Exports/`.
 
+## 2026-12-10 (evening) — Mac session continued (v0.31, pushed as cb366a7 and later)
+- Added special charged RMB for all powers (`rmbx.ts`, Mia Triad, Aethora Soul Harvest); buffed Mia's and Aethora's ultimates.
+- Aethora: found the real cause of the RMB cancel/freeze (duplicate `ghost` export in `vfx.ts`; renamed to `specter`); Midnight rebuilt as Soul Harvest Storm (owner picked it; clock and Reaper versions rejected), storm effects, removed the big polygon circle after a browser check; LMB grabs nearby enemies; ripped souls give XP.
+- Void Sovereign: spear warp fix, dimmer RMB, refined Abyssal Maw. Brightness: shader shoulder retuned.
+- Owner's standing rule: "push git" = update handoff/notes/builds first, then commit and push.
+- State at end: all of the above built; browser-checked only the Aethora ultimate and Space Law teleport brightness.
+
 ---
 ### Update protocol (for the AI that is asked to update this folder)
 1. Append a dated entry above this line: what changed, why, files touched, what is verified vs not.

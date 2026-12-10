@@ -122,11 +122,12 @@ function nextPick() {
   if (r.auto) { (r.auto.fa || r.auto.f)(); ui.toast('AUTO  ' + r.auto.t + '  ' + r.auto.s, r.auto.c); nextPick(); return; }
   const c = r.cards.map((x: any) => ({ ...x, f: () => { if (x.f() !== 'wait') nextPick(); } })); ui.cards('LEVEL ' + P.lv + (G.rb > 0 ? ' — new options' : ''), c);
 }
-function addXp(v: number) {
+function addXp(v: number) { /* also exposed as G.addXp for powers that grant XP directly (Aethora's souls) */
   P.xp += v * P.xpm * rbMul();
   while (P.xp >= P.need) { P.xp -= P.need; P.lv++; P.need = needFor(P.lv); G.pend++; V.flash = Math.max(V.flash, .25); }
   if (G.pend > 0 && G.state === 'play') nextPick();
 }
+G.addXp = addXp;
 function chargeFx(dt: number) {
   const c = G.rdown ? G.c2 : 0; if (G.state !== 'play' || c < .25 || G.auto) return;
   const f = Math.min(1, c / 1.1), m = G.mainCol || 0xffffff, col = [((m >> 16) & 255) / 255 * 2.2 + .3, ((m >> 8) & 255) / 255 * 2.2 + .3, (m & 255) / 255 * 2.2 + .3]; const fx = ctx.fx;

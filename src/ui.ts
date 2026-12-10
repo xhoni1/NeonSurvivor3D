@@ -3,6 +3,7 @@ const $ = (id: string) => document.getElementById(id)!;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
   { v: '0.31', d: '10 Dec', items: [
+    ['NEW', 'Aethora: the souls you rip from enemies now give XP when they reach you (Soul Grasp, Spirit Bind, Soul Walk, Midnight).'],
     ['CHANGED', 'Void Sovereign RMB black hole is dimmer; the charged RMB (Abyssal Maw) now has a real black-hole core, dimmer glow, chain links and a darker eruption.'],
     ['FIXED', 'Void Sovereign LMB: the space distortion now rides on the spears instead of sitting where you click.'],
     ['NEW', 'Special charged RMB (hold RMB, release) for every older power: Claws Crimson Coronation, Esperanza Dawn Rain, Void Sovereign Abyssal Maw, Space Law Dimensional Fold, Dust Cube Storm, Shrine Dismantle Storm.'],

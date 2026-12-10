@@ -10,6 +10,7 @@
 - The owner may switch between several PCs and several AIs. Keep this folder accurate when told to update it.
 - Reference material: the owner supplies character sheets as images (e.g. a "Yuji Modulo / Cursed Blood Shrine" sheet, which became the Cursed Blood Shrine power; the owner clarified it is really Sukuna-style: Dismantle, Cleave, Malevolent Shrine).
 - Owner wants more powers added over time; each new power must be a full module: **all 9 hotkey techniques (they complained when Mia and Aethora first shipped without 3–9)**, a special LMB hold, a **special RMB hold (not just a bigger RMB)**, and an ultimate. **Add creative effects for every new power**; plan first (owner replies "aprove"), build in stages, stop for their test.
+- **"push git" means: update everything first (handoff folder, NOTES in ui.ts, Play/ and docs/ builds, check.mjs), then commit and push, without asking.**
 - Git: commit and push only when asked ("push git" / "Yes, push it"). Never use passwords or tokens pasted in chat (they did this twice; the answer was to decline and use SSH).
 - Owner reports bugs tersely ("aethora rmb crashes the game"); fix from the code, add safety nets, and ask for the console error only if the cause cannot be found.
 - Brightness: the owner dislikes washed-out near-white effects, especially when infusions are mixed.

@@ -24,5 +24,11 @@
 - `fuse.ts`: `syncInf()`, `infAm()` (infusion dimming), `fuseHold`/`tickFuse` wrap their inner functions to scale `fx.am`.
 - `post.frag.glsl`: colour-preserving highlight shoulder before `aces`; `scene.ts` bloom base 0.3.
 
+## Later v0.31 engine notes
+- `src/rmbx.ts` (module order: after `holds`, before `claws`): charged-RMB specials for the six older powers; per-power charge-up visuals are drawn from `tickRmbx`.
+- `soulWisp(x, y, heal, xp)`: wisps can carry XP; `G.addXp` is set in `game.ts`.
+- Do NOT export two functions with the same name from `vfx.ts` (the later one silently wins).
+- When a big effect looks like a hard-edged circle or polygon: it is usually a flat `fx.gnd` plate raised high or a ribbon with too few points; use particles/smoke or more points.
+
 ## Known engine limits
 Ribbons are rebuilt on the CPU each frame (40k vertex cap, `fx.rib` skips when full). Dynamic lights capped at 16. A shader error would break all particles: always check the console after touching `*.glsl`.

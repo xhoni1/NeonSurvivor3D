@@ -64,7 +64,7 @@ function blast(x: number, y: number, R: number, d: number, big = false) {
   NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .25); gush(x, y, pal, big ? 34 : 14, big ? 380 : 250); snd.boom();
 }
 /** the soul leaves the body: a ghost rises from (x,y) and a few wisps stream to the caster */
-function rip(e: any, healPct: number, n = 3) { for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n); NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
+function rip(e: any, healPct: number, n = 3) { const xp = (e.xp || 1) * .6 / n; for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n, xp);   /* the souls you rip give XP when they reach you */ NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
 function addThrall(x: number, y: number, life: number) { if (TH.length < 14) TH.push({ x, y, a: Math.random() * TAU, life, max: life, tk: 0, seed: Math.random() * 9 }); }
 /** Midnight (stage-1 version): a sky clock tolls every 1.2s tearing souls from every nearby enemy, ghost thralls rise, twelve strikes at the end. */
 export function startAethUlt() { UL.push({ t: 0, dur: 4.4, tk: 0, slam: false }); AE.ult = 4.4; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
@@ -80,7 +80,9 @@ function tickAethIn(dt: number) {
   if (play && AE.on) {
     AE.cd -= dt; AE.sp -= dt;
     if ((G.fire1 || pr(1) || G.auto) && AE.cd <= 0 && (G.mouse || G.auto || pr(1))) { const tg = nearest(AP.x, AP.y, 560) || nearest(P.x, P.y, 560);
-      if (!G.auto || tg) { AE.cd = .5 * cdm(); infuse(1); techFx('aethora', 1, AP); const m = cm1(); GR.push({ e: tg, tx: tg ? tg.x : P.x + c * 300, ty: tg ? tg.y : P.y + s * 300, t: 0, done: false, d: md() * 1.7 * m, m }); snd.zap(); } }
+      if (!G.auto || tg) { AE.cd = .5 * cdm(); infuse(1); techFx('aethora', 1, AP); const m = cm1(); GR.push({ e: tg, tx: tg ? tg.x : P.x + c * 300, ty: tg ? tg.y : P.y + s * 300, t: 0, done: false, d: md() * 1.7 * m, m });
+        if (tg) { const ex = E.filter(e => !e.dead && e !== tg && (e.x - tg.x) ** 2 + (e.y - tg.y) ** 2 < 230 * 230).sort((p, q) => ((p.x - tg.x) ** 2 + (p.y - tg.y) ** 2) - ((q.x - tg.x) ** 2 + (q.y - tg.y) ** 2)).slice(0, 4); for (const e of ex) GR.push({ e, tx: e.x, ty: e.y, t: -.04 * (1 + GR.length % 3), done: false, d: md() * 1.4 * m, m: m * .8 }); }   // every enemy close to the target is grabbed too, each by its own ghost hand
+        snd.zap(); } }
     hold('aethora', dt, pal, ang, md(), AP);
     if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(560), R = 90 + 230 * k;   // charging Soul Harvest: a ghost rises at the cursor and the hand ring grows
       clockFace(q.x, q.y, R * .55, pal, .5 + .4 * k, T, T * 3 * (1 + k)); sigil(q.x, q.y, R, pal, .6, 5, T * .6); runeRing(q.x, q.y, R * 1.1, .5 * k, pal, T, 12, 6);
@@ -102,7 +104,7 @@ function tickAethIn(dt: number) {
   const hl = tickWisps(play ? dt : 0, P.x, P.y); if (hl > 0 && AE.on) heal(hl);
   // ---- Soul Grasp: a ghost arm reaches out, the hand closes, a soul is torn loose and flies back ----
   for (let i = GR.length - 1; i >= 0; i--) { const g = GR[i]; if (play) g.t += dt; const e = g.e && !g.e.dead ? g.e : null, tx = e ? e.x : g.tx, ty = e ? e.y : g.ty;
-    const rch = Math.min(1, g.t / .16), cl = Math.max(0, Math.min(1, (g.t - .16) / .14)), al = g.t < .5 ? 1 : Math.max(0, 1 - (g.t - .5) / .2);
+    const rch = Math.min(1, Math.max(0, g.t / .16)), cl = Math.max(0, Math.min(1, (g.t - .16) / .14)), al = g.t < .5 ? 1 : Math.max(0, 1 - (g.t - .5) / .2);
     const hx = P.x + (tx - P.x) * rch, hy = P.y + (ty - P.y) * rch, L = Math.hypot(tx - P.x, ty - P.y) || 1, nx = -(ty - P.y) / L, ny = (tx - P.x) / L;
     const arm: number[] = []; for (let j = 0; j <= 9; j++) { const u = j / 9, w = Math.sin(u * 3.14) * 34 * Math.sin(T * 8 + u * 5) * .5; arm.push(P.x + (hx - P.x) * u + nx * w, 30 + Math.sin(u * 3.14) * 24, P.y + (hy - P.y) * u + ny * w); }
     fx.rib(arm, 26, 3, pal.mid, .5 * al, 0, 0); fx.rib(arm, 15, 3, [0, 0, 0], .93 * al, 4, 0); fx.rib(arm, 4, 1.5, pal.core, .85 * al, 0, 0);

@@ -34,6 +34,13 @@ Generic ultimates: 0 Neon Slash, 1 Orbital Strike, 2 Void Collapse, 3 Celestial 
 - Brightness: palettes dawn/space/abyss/dust de-whitened; post shader has a colour-preserving shoulder (`post.frag.glsl`, before `aces`); bloom base 0.3; each infusion draws dimmer the more you own (`infAm()` in `fuse.ts`, min 0.5). Verified in the browser only for Space Law Teleport + Meteor: rings/tint visible, centre flash still bright.
 - Aethora's per-frame code is wrapped in try/catch (`tickAeth`) and logs `[Aethora] ...` to the console, because the owner reported her RMB (Spirit Bind) freezing the game; cause NOT found by reading. Angle `while` loops were replaced by atan2(sin,cos).
 
+## v0.31 later changes (after commit 8373583)
+- **Charged RMB for every older power** in new `src/rmbx.ts` (`bigRmb(power, dmg)` called from each power's RMB cast; `tickRmbx(dt, currentPower)` from `game.ts`): Claws Crimson Coronation, Esperanza Dawn Rain, Void Sovereign Abyssal Maw, Space Law Dimensional Fold, Dust Cube Storm, Shrine Dismantle Storm. Mia has Galactic Triad (in `mia.ts`), Aethora has Soul Harvest (in `aethora.ts`). Trigger: hold RMB then release, `G.spReq && G.cm2 > 1.15`.
+- **Aethora**: ROOT CAUSE of her "RMB cancels / freezes" reports: `vfx.ts` already exported an older `ghost(x,y,pal,a,t)` (Space Law clones); the new helper with the same name was shadowed, calls threw, and the try/catch cleared her effects. Renamed to `specter`. Ultimate Midnight rebuilt twice (clock and Reaper versions rejected by the owner) -> final: **Soul Harvest Storm** (4.4s soul tornado, 12 helical arms, green lightning, wind streaks, slam, banshee + 14 spirits). Raised cloud plates and flat rings were removed (they showed as a big polygon circle); verified in the browser. Soul Grasp (LMB) now grabs the target plus up to 4 enemies within 230 range. Ripped souls grant XP (`rip()` passes xp to `soulWisp`, `tickWisps` calls `G.addXp`, set in `game.ts`).
+- **Void Sovereign**: LMB tap space-warp now rides on the spears (it was at the click point); LMB hold is unchanged (singularity at cursor); plain RMB black hole drawn at 62% brightness; Abyssal Maw refined and dimmed.
+- **Mia**: Galactic Triad charged RMB; Beyond All buffed (faster meteors, black holes, double dragons, bigger finale).
+- Brightness pipeline: see v0.31 summary above (shader shoulder, bloom 0.3, infusion dimming, de-whitened palettes).
+
 ## Verification status (be honest about this)
 | Item | Status |
 |---|---|
@@ -45,14 +52,16 @@ Generic ultimates: 0 Neon Slash, 1 Orbital Strike, 2 Void Collapse, 3 Celestial 
 | Dash/block unlock + E key (`FREE` lists, `G.blockSlot`) | built, **not run-tested** |
 | Black-rectangle fix | **not confirmed** by owner |
 | Mia (all 9 + ult) | owner: "looks ok"; dragon/phoenix shapes may still need tuning |
-| Aethora (all 9, Soul Harvest, Midnight) | built, **not run-tested**; her RMB freeze report is **unresolved** (see above) |
+| Aethora (all 9, Soul Harvest, Soul Harvest Storm ult, XP from souls, multi-grab LMB) | storm ult checked in the browser (no big circle); the rest built, **not run-tested**; the `ghost` name clash fix should resolve the RMB cancel/freeze reports, **not confirmed** by the owner |
+| Charged RMBs in `rmbx.ts` (6 powers), Mia Galactic Triad | built, **not run-tested** |
+| Void Sovereign LMB warp on spears, dimmer RMB | built, **not run-tested** |
 | Infusion +18% damage, rebirth 20/30 + softer scaling, rebirth-button fix | built, **not run-tested** |
 | Brightness fixes | partly checked (see v0.31 summary); Esperanza and others not checked |
 | Shader compile on other GPUs / Windows | unknown |
 
 ## Open issues / ideas
-- **Aethora RMB (Spirit Bind) freeze**: if it still happens ask the owner for the `[Aethora]` console line.
-- Mia/Shrine have a normal charged RMB (only Aethora got a special RMB hold); the owner may ask for one for them and for the older powers.
+- **Aethora RMB freeze/cancel**: believed fixed (`ghost` -> `specter`); if it still happens ask for the `[Aethora]` console line. Common trap: duplicate export names in `vfx.ts` (the last declaration wins silently; `node tools/check.mjs` does not catch it).
+- Ultimates of the older powers were not buffed; the owner said "the ult feels weak" about Mia/Aethora only.
 - Brightness may still need tuning (shader numbers in `post.frag.glsl`, palettes in `vfx.ts`).
 - Esperanza has no block technique; Dust has no dash (E / Shift do nothing there). Owner may want new ones designed.
 - Older five powers' individual techniques were not re-polished yet; owner will name which look weak.

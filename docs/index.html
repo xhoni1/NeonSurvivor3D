@@ -203,6 +203,7 @@ const $ = (id        ) => document.getElementById(id) ;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 const NOTES                                                        = [
   { v: '0.31', d: '10 Dec', items: [
+    ['NEW', 'Aethora: the souls you rip from enemies now give XP when they reach you (Soul Grasp, Spirit Bind, Soul Walk, Midnight).'],
     ['CHANGED', 'Void Sovereign RMB black hole is dimmer; the charged RMB (Abyssal Maw) now has a real black-hole core, dimmer glow, chain links and a darker eruption.'],
     ['FIXED', 'Void Sovereign LMB: the space distortion now rides on the spears instead of sitting where you click.'],
     ['NEW', 'Special charged RMB (hold RMB, release) for every older power: Claws Crimson Coronation, Esperanza Dawn Rain, Void Sovereign Abyssal Maw, Space Law Dimensional Fold, Dust Cube Storm, Shrine Dismantle Storm.'],
@@ -733,12 +734,12 @@ function clockFace(x        , y        , R        , pal     , a = 1, t = 0, ang 
 }
 /** Soul wisps: green flames torn out of enemies that curl through the air back to the caster. tickWisps returns the healing (fraction of max HP) delivered this frame. */
 const wisps        = [];
-function soulWisp(x        , y        , heal = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, s: Math.random() * 6.28 }); }
+function soulWisp(x        , y        , heal = 0, xp = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, xp, s: Math.random() * 6.28 }); else if (xp && G.addXp) G.addXp(xp); }
 function clearWisps() { wisps.length = 0; }
 function tickWisps(dt        , tx        , ty        )         {
   const f = fx(), pal = PAL.aethora; let heal = 0;
   for (let i = wisps.length - 1; i >= 0; i--) {
-    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
+    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; if (w.xp && G.addXp) G.addXp(w.xp); f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
     const pt = (uu        ) => { const e = uu * uu * (3 - 2 * uu), dx = tx - w.x0, dy = ty - w.y0, L = Math.hypot(dx, dy) || 1, cur = Math.sin(uu * Math.PI) * 80 * Math.cos(w.s); return [w.x0 + dx * e - dy / L * cur, 22 + Math.sin(uu * Math.PI) * 70, w.y0 + dy * e + dx / L * cur]; };
     const tr           = []; for (let k = 6; k >= 0; k--) { const q = pt(Math.max(0, u - k * .045)); tr.push(q[0], q[1], q[2]); }
     f.rib(tr, 1, 13, pal.mid, .55, 0, 0); f.rib(tr, 1, 6, pal.core, .9, 0, 0); const h = pt(u); f.p(h[0], h[1], h[2], 0, 0, 0, .1, 26, pal.hot, 0, 0, 0, 1); f.p(h[0], h[1] + 4, h[2], 0, 0, 0, .1, 12, [3, 3, 3], 0, 0, 0, 1);
@@ -3439,7 +3440,7 @@ function blast(x        , y        , R        , d        , big = false) {
   NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .25); gush(x, y, pal, big ? 34 : 14, big ? 380 : 250); snd.boom();
 }
 /** the soul leaves the body: a ghost rises from (x,y) and a few wisps stream to the caster */
-function rip(e     , healPct        , n = 3) { for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n); NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
+function rip(e     , healPct        , n = 3) { const xp = (e.xp || 1) * .6 / n; for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n, xp);   /* the souls you rip give XP when they reach you */ NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
 function addThrall(x        , y        , life        ) { if (TH.length < 14) TH.push({ x, y, a: Math.random() * TAU, life, max: life, tk: 0, seed: Math.random() * 9 }); }
 /** Midnight (stage-1 version): a sky clock tolls every 1.2s tearing souls from every nearby enemy, ghost thralls rise, twelve strikes at the end. */
 function startAethUlt() { UL.push({ t: 0, dur: 4.4, tk: 0, slam: false }); AE.ult = 4.4; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
@@ -3455,7 +3456,9 @@ function tickAethIn(dt        ) {
   if (play && AE.on) {
     AE.cd -= dt; AE.sp -= dt;
     if ((G.fire1 || pr(1) || G.auto) && AE.cd <= 0 && (G.mouse || G.auto || pr(1))) { const tg = nearest(AP.x, AP.y, 560) || nearest(P.x, P.y, 560);
-      if (!G.auto || tg) { AE.cd = .5 * cdm(); infuse(1); techFx('aethora', 1, AP); const m = cm1(); GR.push({ e: tg, tx: tg ? tg.x : P.x + c * 300, ty: tg ? tg.y : P.y + s * 300, t: 0, done: false, d: md() * 1.7 * m, m }); snd.zap(); } }
+      if (!G.auto || tg) { AE.cd = .5 * cdm(); infuse(1); techFx('aethora', 1, AP); const m = cm1(); GR.push({ e: tg, tx: tg ? tg.x : P.x + c * 300, ty: tg ? tg.y : P.y + s * 300, t: 0, done: false, d: md() * 1.7 * m, m });
+        if (tg) { const ex = E.filter(e => !e.dead && e !== tg && (e.x - tg.x) ** 2 + (e.y - tg.y) ** 2 < 230 * 230).sort((p, q) => ((p.x - tg.x) ** 2 + (p.y - tg.y) ** 2) - ((q.x - tg.x) ** 2 + (q.y - tg.y) ** 2)).slice(0, 4); for (const e of ex) GR.push({ e, tx: e.x, ty: e.y, t: -.04 * (1 + GR.length % 3), done: false, d: md() * 1.4 * m, m: m * .8 }); }   // every enemy close to the target is grabbed too, each by its own ghost hand
+        snd.zap(); } }
     hold('aethora', dt, pal, ang, md(), AP);
     if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(560), R = 90 + 230 * k;   // charging Soul Harvest: a ghost rises at the cursor and the hand ring grows
       clockFace(q.x, q.y, R * .55, pal, .5 + .4 * k, T, T * 3 * (1 + k)); sigil(q.x, q.y, R, pal, .6, 5, T * .6); runeRing(q.x, q.y, R * 1.1, .5 * k, pal, T, 12, 6);
@@ -3477,7 +3480,7 @@ function tickAethIn(dt        ) {
   const hl = tickWisps(play ? dt : 0, P.x, P.y); if (hl > 0 && AE.on) heal(hl);
   // ---- Soul Grasp: a ghost arm reaches out, the hand closes, a soul is torn loose and flies back ----
   for (let i = GR.length - 1; i >= 0; i--) { const g = GR[i]; if (play) g.t += dt; const e = g.e && !g.e.dead ? g.e : null, tx = e ? e.x : g.tx, ty = e ? e.y : g.ty;
-    const rch = Math.min(1, g.t / .16), cl = Math.max(0, Math.min(1, (g.t - .16) / .14)), al = g.t < .5 ? 1 : Math.max(0, 1 - (g.t - .5) / .2);
+    const rch = Math.min(1, Math.max(0, g.t / .16)), cl = Math.max(0, Math.min(1, (g.t - .16) / .14)), al = g.t < .5 ? 1 : Math.max(0, 1 - (g.t - .5) / .2);
     const hx = P.x + (tx - P.x) * rch, hy = P.y + (ty - P.y) * rch, L = Math.hypot(tx - P.x, ty - P.y) || 1, nx = -(ty - P.y) / L, ny = (tx - P.x) / L;
     const arm           = []; for (let j = 0; j <= 9; j++) { const u = j / 9, w = Math.sin(u * 3.14) * 34 * Math.sin(T * 8 + u * 5) * .5; arm.push(P.x + (hx - P.x) * u + nx * w, 30 + Math.sin(u * 3.14) * 24, P.y + (hy - P.y) * u + ny * w); }
     fx.rib(arm, 26, 3, pal.mid, .5 * al, 0, 0); fx.rib(arm, 15, 3, [0, 0, 0], .93 * al, 4, 0); fx.rib(arm, 4, 1.5, pal.core, .85 * al, 0, 0);
@@ -3843,11 +3846,12 @@ function nextPick() {
   if (r.auto) { (r.auto.fa || r.auto.f)(); ui.toast('AUTO  ' + r.auto.t + '  ' + r.auto.s, r.auto.c); nextPick(); return; }
   const c = r.cards.map((x     ) => ({ ...x, f: () => { if (x.f() !== 'wait') nextPick(); } })); ui.cards('LEVEL ' + P.lv + (G.rb > 0 ? ' — new options' : ''), c);
 }
-function addXp(v        ) {
+function addXp(v        ) { /* also exposed as G.addXp for powers that grant XP directly (Aethora's souls) */
   P.xp += v * P.xpm * rbMul();
   while (P.xp >= P.need) { P.xp -= P.need; P.lv++; P.need = needFor(P.lv); G.pend++; V.flash = Math.max(V.flash, .25); }
   if (G.pend > 0 && G.state === 'play') nextPick();
 }
+G.addXp = addXp;
 function chargeFx(dt        ) {
   const c = G.rdown ? G.c2 : 0; if (G.state !== 'play' || c < .25 || G.auto) return;
   const f = Math.min(1, c / 1.1), m = G.mainCol || 0xffffff, col = [((m >> 16) & 255) / 255 * 2.2 + .3, ((m >> 8) & 255) / 255 * 2.2 + .3, (m & 255) / 255 * 2.2 + .3]; const fx = ctx.fx;
