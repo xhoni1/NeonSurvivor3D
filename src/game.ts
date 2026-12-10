@@ -62,11 +62,9 @@ function ultPick() {
 }
 function closePick() { G.startPick = false; G.state = 'play'; ui.hide(); }
 const mainSlots = (): any[] => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : []).filter((s: any) => s.on);
-function attachAuto(w: any) { const sl = mainSlots(); if (!sl.length) { giveWeapon(w.id, 1); return; } const cnt = (k: string) => Object.values(INF).filter(v => String(v) === k).length; const mn = Math.min(...sl.map((s: any) => cnt(s.k))); const c = sl.filter((s: any) => cnt(s.k) === mn); giveWeapon(w.id, +c[(Math.random() * c.length) | 0].k); }
-function attachPick(w: any, done: () => void) {
-  const sl = mainSlots(); if (!sl.length) { giveWeapon(w.id, 1); done(); return; }
-  G.state = 'pick'; ui.cards('Infuse ' + w.n + ' — choose a technique', sl.map((s: any) => ({ t: '[' + s.k + '] ' + s.n, s: 'ATTACH ' + w.n.toUpperCase(), d: w.n + ' triggers every time you use this technique. ' + w.d, c: G.mainCol || w.c, f: () => { giveWeapon(w.id, +s.k); done(); } })));
-}
+/** a new infusion always mixes into BOTH the LMB and RMB techniques (slot 12) — no choice to make */
+function attachAuto(w: any) { giveWeapon(w.id, 12); }
+function attachPick(w: any, done: () => void) { giveWeapon(w.id, 12); done(); }
 function borrowPick() { // rebirth: infuse your main power with a new element
   if (Object.keys(W).length >= borrowCap()) { closePick(); return; }
   const opts = WD.filter(x => !W[x.id]).sort(() => Math.random() - .5).slice(0, 3).map(w => ({ t: w.n, s: 'NEW INFUSION', d: w.d, c: G.mainCol || w.c, f: () => attachPick(w, closePick) }));
