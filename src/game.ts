@@ -43,7 +43,7 @@ function fullReset(keepTime: boolean) { clearTfx();
 }
 export function newRun() { G.sandbox = false; { const sb = document.getElementById('sb'); if (sb) sb.style.display = 'none'; } fullReset(false); G.state = 'play'; G.pend = 0; startPick(1); }
 export function rebirth() { G.rb++; G.rbBest = Math.max(G.rbBest, G.rb); try { localStorage.setItem('ns3d_rb', String(G.rb)); } catch (e) {} fullReset(true); V.flash = 1; borrowPick(); snd.ult(); }
-const borrowCap = () => Math.min(G.rb, 5); // infusions are a rebirth reward: 0 before the first rebirth, +1 slot per rebirth (max 5)
+const borrowCap = () => 99; // no slot unlocking: every rebirth simply grants one infusion (see borrowPick)
 function setMain(col: number, pal: any) { G.pal = pal; G.mainCol = col; G.tint = makeTint(pal); }
 function startPick(n = 1) {
   const opts: any[] = [];
@@ -68,14 +68,13 @@ function attachPick(w: any, done: () => void) { giveWeapon(w.id, 12); done(); }
 function borrowPick() { // rebirth: infuse your main power with a new element
   if (Object.keys(W).length >= borrowCap()) { closePick(); return; }
   const opts = WD.filter(x => !W[x.id]).sort(() => Math.random() - .5).slice(0, 3).map(w => ({ t: w.n, s: 'NEW INFUSION', d: w.d, c: G.mainCol || w.c, f: () => attachPick(w, closePick) }));
-  if (!opts.length) { closePick(); return; }
+  if (!opts.length) { const own = Object.keys(W); if (own.length) giveWeapon(own[(Math.random() * own.length) | 0]); closePick(); return; }
   G.startPick = true; G.state = 'pick'; ui.cards('REBIRTH — infuse your power', opts);
 }
 function levelCards() {
   const o: any[] = []; const mc = G.mainCol;
   const heldN = Object.keys(W).length;
-  for (const w of WD) { if (W[w.id]) o.push({ t: w.n + ' infusion', s: 'LV ' + W[w.id].lv + ' → ' + (W[w.id].lv + 1), d: 'Stronger and longer-lasting. ' + w.d, c: mc || w.c, lv: W[w.id].lv, f: () => giveWeapon(w.id) });
-    else if (heldN < borrowCap()) o.push({ t: w.n, s: 'NEW INFUSION', d: w.d, c: mc || w.c, lv: 0, f: () => { attachPick(w, nextPick); return 'wait'; }, fa: () => attachAuto(w) }); }
+  for (const w of WD) { if (W[w.id]) o.push({ t: w.n + ' infusion', s: 'LV ' + W[w.id].lv + ' → ' + (W[w.id].lv + 1), d: 'Stronger and longer-lasting. ' + w.d, c: mc || w.c, lv: W[w.id].lv, f: () => giveWeapon(w.id) }); }
   for (const p of PD) o.push({ t: p.n, s: 'LV ' + (P.pl[p.id] || 0) + ' → ' + ((P.pl[p.id] || 0) + 1), d: p.d, c: p.c, lv: P.pl[p.id] || 0, f: () => { P.pl[p.id] = (P.pl[p.id] || 0) + 1; recalc(); } });
   let ev: any = null;
   if (D.on) { const nx = DSTAGES[D.st];

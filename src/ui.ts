@@ -5,7 +5,7 @@ export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
   { v: '0.30', d: '10 Dec', items: [
     ['NEW', 'Power: Cursed Blood Shrine (9 techniques, Black Flash, Shrine cuts).'],
     ['NEW', 'Ultimate: Malevolent Shrine (domain, endless cuts, cross-cut finish).'],
-    ['CHANGED', 'New infusions now mix into both LMB and RMB automatically (no technique choice).'],
+    ['CHANGED', 'Every rebirth grants one infusion (no slot unlocking, none on level-ups); it mixes into both LMB and RMB automatically.'],
     ['CHANGED', 'Dash and block are unlocked from the start; block is now on E (RMB is mouse only).'],
     ['NEW', 'All powers: hits flash and throw streak sparks; enemies die in a ring pulse with spinning debris.'],
     ['NEW', 'Particles: motion-streak sparks, 30,000 capacity, no size limit.'],
