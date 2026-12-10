@@ -18,10 +18,12 @@ export const WD = [
 ];
 export const W: Record<string, any> = {}; // owned infusions: { lv }
 export const INF: Record<string, number> = {}; // infusion id -> technique slot it is attached to
-export function giveWeapon(id: string, slot?: number) { if (W[id]) W[id].lv++; else W[id] = { lv: 1 }; if (slot !== undefined) INF[id] = slot; }
+/** every infusion level adds +18% to ALL your damage (main power included), so infusions stack damage, not only effects */
+export function syncInf() { let n = 0; for (const k in W) n += W[k].lv; G.infDmg = 1 + .18 * n; }
+export function giveWeapon(id: string, slot?: number) { if (W[id]) W[id].lv++; else W[id] = { lv: 1 }; if (slot !== undefined) INF[id] = slot; syncInf(); }
 
 const TH: any[] = [], TW: any[] = [], SKY: any[] = [], BM: any[] = [], ARC: any[] = [], MET: any[] = [], ZN: any[] = [], ORB: any[] = [], PRJ: any[] = [], RG: any[] = [], HT: Record<string, number> = {};
-export function resetFuse() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; ARC.length = MET.length = ZN.length = ORB.length = PRJ.length = RG.length = SKY.length = BM.length = TH.length = TW.length = 0; G.abT = 0; clearShells(); for (const k in HT) delete HT[k]; G.aegis = 0; G.over = 0; }
+export function resetFuse() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; G.infDmg = 1; ARC.length = MET.length = ZN.length = ORB.length = PRJ.length = RG.length = SKY.length = BM.length = TH.length = TW.length = 0; G.abT = 0; clearShells(); for (const k in HT) delete HT[k]; G.aegis = 0; G.over = 0; }
 const pal = () => G.pal || PAL.blood;
 const tgt = () => G.tgt || { x: P.x + Math.cos(P.face) * 220, y: P.y + Math.sin(P.face) * 220 };
 const dm = () => (20 + 3.5 * P.lv) * .7;
@@ -92,7 +94,10 @@ export function fuseCast(slot: number) {
   for (const id of ids) { const L = W[id].lv; fire(id, L, dm() * (1 + .25 * (L - 1)) * amp, P.x, P.y, T.x, T.y, ang, ids.filter(k => k !== id), ch); }
 }
 /** every frame the LMB channel is held: each infusion becomes a sustained stream. returns a damage multiplier for the channel itself */
-export function fuseHold(dt: number, ang: number, aim: { x: number; y: number }, m: number): number {
+/** the more infusions you carry the dimmer each one draws, so mixing never blows the screen out */
+const infAm = () => { let n = 0; for (const k in W) n++; return Math.max(.5, 1 / (1 + .16 * Math.max(0, n - 1))); };
+export function fuseHold(dt: number, ang: number, aim: { x: number; y: number }, m: number): number { const f = ctx.fx, a0 = f.am; f.am = a0 * infAm(); try { return fuseHoldIn(dt, ang, aim, m); } finally { f.am = a0; } }
+function fuseHoldIn(dt: number, ang: number, aim: { x: number; y: number }, m: number): number {
   const ids = idsAt(1); if (!ids.length) return 1; let fm = 1; const fx = ctx.fx, p = pal(), T = performance.now() * .001;
   const c = Math.cos(ang), s = Math.sin(ang), tick = (k: string, every: number) => { HT[k] = (HT[k] || 0) - dt; if (HT[k] > 0) return false; HT[k] = every; return true; };
   for (const id of ids) { const L = W[id].lv, d = dm() * (1 + .25 * (L - 1)) * m * (ids.includes('aegis') && ids.length > 1 ? 1.35 : 1), pl = ids.filter(k => k !== id);
@@ -117,7 +122,8 @@ export function fuseHold(dt: number, ang: number, aim: { x: number; y: number },
   return fm * (ids.length >= 2 ? 1.1 : 1);
 }
 
-export function tickFuse(dt: number) {
+export function tickFuse(dt: number) { const f = ctx.fx, a0 = f.am; f.am = a0 * infAm(); try { tickFuseIn(dt); } finally { f.am = a0; } }
+function tickFuseIn(dt: number) {
   tickShells(dt);
   const fx = ctx.fx, p = pal(), play = G.state === 'play' && dt > 0, T = performance.now() * .001;
   if (play) { if (G.aegis > 0) G.aegis -= dt; if (G.over > 0) G.over -= dt; }

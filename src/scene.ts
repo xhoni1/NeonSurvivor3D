@@ -144,6 +144,6 @@ export function updateVisuals(dt: number, rt: number) {
   const sa = u.uShock.value as THREE.Vector4[]; for (let i = 0; i < 4; i++) sa[i].set(0, 0, 0, 0);
   for (let i = V.shocks.length - 1; i >= 0; i--) { const s = V.shocks[i]; s.life -= dt; s.r += s.vr * dt; if (s.life <= 0) { V.shocks.splice(i, 1); continue; }
     const c = fx.project(s.x, s.z), e = fx.project(s.x + s.r, s.z); const rad = Math.hypot((e[0] - c[0]) * aspect, e[1] - c[1]); sa[i].set(c[0], c[1], rad, s.str * (s.life / s.l0)); }
-  bloom.strength = 0.4 + V.gl * 0.2 + V.flash * 0.3;
+  bloom.strength = 0.3 + V.gl * 0.2 + V.flash * 0.25;
 }
 export function render() { R.comp.render(); }

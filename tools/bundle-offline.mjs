@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
 const THREE_VER = process.argv[2] || '0.187.0';
 
-const order = ['core', 'audio', 'ui', 'fx', 'vfx', 'scene', 'fuse', 'tfx', 'weapons', 'holds', 'claws', 'sword', 'abyss', 'space', 'dust', 'shrine', 'ults', 'game', 'sandbox', 'main'];
+const order = ['core', 'audio', 'ui', 'fx', 'vfx', 'scene', 'fuse', 'tfx', 'weapons', 'holds', 'claws', 'sword', 'abyss', 'space', 'dust', 'shrine', 'mia', 'aethora', 'ults', 'game', 'sandbox', 'main'];
 const threeImports = new Set();
 let body = '';
 

@@ -14,6 +14,7 @@ void main(){
   uv+=d;
   vec2 dir=(vUv-.5)*(uAb+uGl*.012);
   vec3 c=vec3(texture2D(tDiffuse,uv+dir).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-dir).b);
+  { float mx=max(c.r,max(c.g,c.b)); if(mx>1.){ float k=1.+(mx-1.)/(1.+(mx-1.)*2.4); c*=k/mx; } }   /* colour-preserving shoulder: stacked HDR glows keep their tint instead of clipping to white */
   c=aces(c*uExp);
   { float lum=dot(c,vec3(.3,.59,.11)); c=mix(c*vec3(.93,.98,1.07),c*vec3(1.06,1.,.93),smoothstep(.22,.8,lum)); c=mix(c,c*c*(3.-2.*c),.18); }   // split-tone grade: cool shadows, warm highlights, gentle contrast
   if(uInv>.5){

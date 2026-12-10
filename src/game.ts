@@ -1,12 +1,14 @@
 import { E, GEMS, P, G, V, ctx, hex, rnd, TAU, clamp, needFor, rbReq, rbMul, nearest, vibe, Enemy } from './core';
 import { tickTfx, clearTfx } from './tfx';
 import { updateWeapons, resetWeapons } from './weapons';
-import { W, WD, INF, giveWeapon, fuseCast, fuseHold } from './fuse';
+import { W, WD, INF, giveWeapon, syncInf, fuseCast, fuseHold } from './fuse';
 import { clawsSlots } from './claws';
 import { swordSlots } from './sword';
 import { voidSlots } from './abyss';
 import { spaceSlots } from './space';
 import { dustSlots } from './dust';
+import { aAbsorb, AE, AETH, ASTAGES, takeAeth, evolveAeth, resetAeth, keepAeth, tickAeth, aethSlots } from './aethora';
+import { mAbsorb, MI, MIA, MSTAGES, takeMia, evolveMia, resetMia, keepMia, tickMia, miaSlots } from './mia';
 import { shrineSlots, SHR, SHRINE, SHSTAGES, takeShrine, evolveShrine, resetShrine, keepShrine, tickShrine, shAbsorb } from './shrine';
 import { UD, beginUlt, seqTick, tickUlts, clearUlts } from './ults';
 import { snd } from './audio';
@@ -38,16 +40,18 @@ export function recalc() {
   P.cd = 1.6 * Math.pow(.92, g('haste')); P.vamp = .35 * g('vamp'); P.arm = Math.pow(.9, g('arm'));
 }
 function fullReset(keepTime: boolean) { clearTfx();
-  E.length = 0; GEMS.length = 0; if (!keepTime) { resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
+  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
   if (!keepTime) G.ult = -1; G.ultAsked = true; G.charge = 0; G.pend = 0; G.spawnT = 0; G.eliteT = 25; G.bossT = 120; if (!keepTime) { G.time = 0; G.kills = 0; }
 }
 export function newRun() { G.sandbox = false; { const sb = document.getElementById('sb'); if (sb) sb.style.display = 'none'; } fullReset(false); G.state = 'play'; G.pend = 0; startPick(1); }
-export function rebirth() { G.rb++; G.rbBest = Math.max(G.rbBest, G.rb); try { localStorage.setItem('ns3d_rb', String(G.rb)); } catch (e) {} fullReset(true); V.flash = 1; borrowPick(); snd.ult(); }
+export function rebirth() { G.rb++; G.rbRun = (G.rbRun || 0) + 1; G.rbBest = Math.max(G.rbBest, G.rb); try { localStorage.setItem('ns3d_rb', String(G.rb)); } catch (e) {} fullReset(true); V.flash = 1; borrowPick(); snd.ult(); }
 const borrowCap = () => 99; // no slot unlocking: every rebirth simply grants one infusion (see borrowPick)
 function setMain(col: number, pal: any) { G.pal = pal; G.mainCol = col; G.tint = makeTint(pal); }
 function startPick(n = 1) {
   const opts: any[] = [];
-  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on) { opts.push({ t: SHRINE.n, s: 'MAIN POWER', d: SHRINE.d, c: SHRINE.c, f: () => { takeShrine(); setMain(SHRINE.c, PAL.shrine); ultPick(); } });
+  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on && !MI.on && !AE.on) { opts.push({ t: AETH.n, s: 'MAIN POWER', d: AETH.d, c: AETH.c, f: () => { takeAeth(); setMain(AETH.c, PAL.aethora); ultPick(); } });
+     opts.push({ t: MIA.n, s: 'MAIN POWER', d: MIA.d, c: MIA.c, f: () => { takeMia(); setMain(MIA.c, PAL.mia); ultPick(); } });
+    opts.push({ t: SHRINE.n, s: 'MAIN POWER', d: SHRINE.d, c: SHRINE.c, f: () => { takeShrine(); setMain(SHRINE.c, PAL.shrine); ultPick(); } });
     opts.push({ t: DUST.n, s: 'MAIN POWER', d: DUST.d, c: DUST.c, f: () => { takeDust(); setMain(DUST.c, PAL.dust); ultPick(); } });
     opts.push({ t: SPACE.n, s: 'MAIN POWER', d: SPACE.d, c: SPACE.c, f: () => { takeSpace(); setMain(SPACE.c, PAL.space); ultPick(); } });
     opts.push({ t: VOID.n, s: 'MAIN POWER', d: VOID.d, c: VOID.c, f: () => { takeVoid(); setMain(VOID.c, PAL.abyss); ultPick(); } });
@@ -56,12 +60,12 @@ function startPick(n = 1) {
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your power', opts);
 }
 function ultPick() {
-  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : -1;
+  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : MI.on ? 11 : AE.on ? 12 : -1;
   const list = UD.slice().sort((a, b) => (b.id === rid ? 1 : 0) - (a.id === rid ? 1 : 0));
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your ULTIMATE (SPACE when charged)', list.map(u => ({ t: u.n, s: u.id === rid ? 'RECOMMENDED · MATCHES YOUR POWER' : 'ULTIMATE', d: u.d, c: u.c, rec: u.id === rid, f: () => { G.ult = u.id; closePick(); } })));
 }
 function closePick() { G.startPick = false; G.state = 'play'; ui.hide(); }
-const mainSlots = (): any[] => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : []).filter((s: any) => s.on);
+const mainSlots = (): any[] => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : []).filter((s: any) => s.on);
 /** a new infusion always mixes into BOTH the LMB and RMB techniques (slot 12) — no choice to make */
 function attachAuto(w: any) { giveWeapon(w.id, 12); }
 function attachPick(w: any, done: () => void) { giveWeapon(w.id, 12); done(); }
@@ -80,6 +84,12 @@ function levelCards() {
   if (D.on) { const nx = DSTAGES[D.st];
     ev = nx ? { t: DUST.n + ' — ' + nx.n, s: 'UNLOCK [' + (D.st + 1) + ']', d: nx.d, c: DUST.c, lv: D.st, f: () => evolveDust() }
       : { t: DUST.n + ' — Mastery', s: 'MASTERY ' + D.mast + ' → ' + (D.mast + 1), d: '+15% damage, -4% cooldowns.', c: DUST.c, lv: D.st + D.mast, f: () => evolveDust() }; }
+  if (AE.on) { const nx = ASTAGES[AE.st];
+    ev = nx ? { t: AETH.n + ' — ' + nx.n, s: 'UNLOCK [' + (AE.st + 1) + ']', d: nx.d, c: AETH.c, lv: AE.st, f: () => evolveAeth() }
+      : { t: AETH.n + ' — Mastery', s: 'MASTERY ' + AE.mast + ' → ' + (AE.mast + 1), d: '+15% damage, -4% cooldowns.', c: AETH.c, lv: AE.st + AE.mast, f: () => evolveAeth() }; }
+  if (MI.on) { const nx = MSTAGES[MI.st];
+    ev = nx ? { t: MIA.n + ' — ' + nx.n, s: 'UNLOCK [' + (MI.st + 1) + ']', d: nx.d, c: MIA.c, lv: MI.st, f: () => evolveMia() }
+      : { t: MIA.n + ' — Mastery', s: 'MASTERY ' + MI.mast + ' → ' + (MI.mast + 1), d: '+15% damage, -4% cooldowns.', c: MIA.c, lv: MI.st + MI.mast, f: () => evolveMia() }; }
   if (SHR.on) { const nx = SHSTAGES[SHR.st];
     ev = nx ? { t: SHRINE.n + ' — ' + nx.n, s: 'UNLOCK [' + (SHR.st + 1) + ']', d: nx.d, c: SHRINE.c, lv: SHR.st, f: () => evolveShrine() }
       : { t: SHRINE.n + ' — Mastery', s: 'MASTERY ' + SHR.mast + ' → ' + (SHR.mast + 1), d: '+15% damage, -4% cooldowns.', c: SHRINE.c, lv: SHR.st + SHR.mast, f: () => evolveShrine() }; }
@@ -128,8 +138,8 @@ export function tryUlt() { if (G.state === 'play' && !G.seq && G.ult >= 0 && G.c
 function spawn(type: number) {
   const mult = Math.min(1.5, Math.max(1, .95 / (innerWidth / innerHeight)));
   const a = Math.random() * TAU; const d = (Math.sin(a) > 0 ? 400 : 640) * mult + rnd(0, 60); const t = TY[type];
-  const hs = (1 + G.time / 55 * .4 + Math.pow(G.time / 120, 1.4) * .5) * (1 + G.rb * .35);
-  E.push({ id: G.nid++, x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, hp: t.hp * hs, mhp: t.hp * hs, r: t.r, sp: t.sp * SLOW * Math.min(1.7, 1 + G.time / 500) * (1 + G.rb * .03), dm: t.dm * (1 + G.rb * .1), type, fl: 0, sil: 0, kx: 0, ky: 0, xp: t.xp * (1 + G.time / 400), col: t.c, oc: 0, ac: 0, sw: 0, rot: Math.random() * 6, dead: false, age: 0, pull: 0 });
+  const hs = (1 + G.time / 55 * .4 + Math.pow(G.time / 120, 1.4) * .5) * (1 + G.rb * .18);
+  E.push({ id: G.nid++, x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, hp: t.hp * hs, mhp: t.hp * hs, r: t.r, sp: t.sp * SLOW * Math.min(1.7, 1 + G.time / 500) * (1 + G.rb * .02), dm: t.dm * (1 + G.rb * .05), type, fl: 0, sil: 0, kx: 0, ky: 0, xp: t.xp * (1 + G.time / 400), col: t.c, oc: 0, ac: 0, sw: 0, rot: Math.random() * 6, dead: false, age: 0, pull: 0 });
 }
 const grid = new Map<number, Enemy[]>();
 function enemies(dt: number) {
@@ -146,7 +156,7 @@ function enemies(dt: number) {
     else { e.at! -= dt * (e.sil > 0 ? .5 : 1); const pr = 1 - Math.max(0, e.at!) / e.aw!; const fxx = ctx.fx;
       fxx.gnd(e.x, e.y, reach * (.5 + .5 * pr), [2.4, .25, .15], .25 + .6 * pr, 1, pr, e.id, 0, 1.15); fxx.gnd(e.x, e.y, reach, [1.8, .12, .1], .1 + .22 * pr, 0, 0, 0, 0, 1.1);
       if (e.at! <= 0) { e.ap = 0; e.cdn = e.type === 4 ? 1.5 : 1.1; e.kx += dx / d * 170; e.ky += dy / d * 170; fxx.burst(e.x, e.r, e.y, 8, 200, .35, 9, [2.4, .5, .3], 2, .4);
-        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
+        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
     let vx = (e.ap ? 0 : dx / d * sp) + e.kx, vy = (e.ap ? 0 : dy / d * sp) + e.ky; e.kx *= Math.pow(.02, dt); e.ky *= Math.pow(.02, dt);
     // soft separation
     const cx = (e.x / 46) | 0, cy = (e.y / 46) | 0;
@@ -169,13 +179,13 @@ export function update(dt: number, rdt: number) {
     G.time += dt;
     // movement
     let ix = inp.x, iy = inp.y; const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    const sp = P.sp * (G.asc > 0 || C.queen > 0 || SHR.ult > 0 ? 1.4 : 1); P.vx += (ix * sp - P.vx) * Math.min(1, dt * 14); P.vy += (iy * sp - P.vy) * Math.min(1, dt * 14);
+    const sp = P.sp * (G.qn > 0 ? 1.5 : (G.asc > 0 || SHR.ult > 0 ? 1.4 : 1)); P.vx += (ix * sp - P.vx) * Math.min(1, dt * 14); P.vy += (iy * sp - P.vy) * Math.min(1, dt * 14);
     P.x += P.vx * dt; P.y += P.vy * dt; if (l > .1) P.face = Math.atan2(iy, ix);
     P.inv = Math.max(0, P.inv - dt); P.hp = Math.min(P.mhp, P.hp + P.reg * dt); G.charge = Math.min(100, G.charge + dt * 1.2);
     if (G.sandbox) { if (G.sbGod || P.hp <= 0) P.hp = P.mhp; if (G.sbGod) P.inv = 1; if (G.sbCd) { P.cd = .02; H.en = 1; } if (G.sbUlt && G.ult >= 0) G.charge = 100; const rr = Math.hypot(P.x, P.y); if (rr > 1100) { P.x *= 1100 / rr; P.y *= 1100 / rr; } }
     // spawn
     if (!G.sandbox) {
-    const rate = .6 * Math.min(16, 1.3 + G.time / 20) * (1 + G.rb * .15); G.spawnT -= dt;
+    const rate = .6 * Math.min(16, 1.3 + G.time / 20) * (1 + G.rb * .07); G.spawnT -= dt;
     const alive = E.length; let guard = 0;
     while (G.spawnT <= 0 && alive + guard < 170 && guard < 6) { guard++; G.spawnT += 1 / rate; const t = G.time; let r = Math.random(), ty = 0;
       if (t > 25 && r < .25) ty = 1; if (t > 50 && r > .88) ty = 2; if (t > 130 && r > .8 && r < .86) ty = 2; spawn(ty); }
@@ -189,7 +199,7 @@ export function update(dt: number, rdt: number) {
   }
   { const play = G.state === 'play' && dt > 0; G.fire1 = G.fb1 > 0; G.spReq = G.fb2 > 0; G.fb1 -= dt; G.fb2 -= dt; if (play && !G.auto) { if (G.mdown) G.c1 = Math.min(3, G.c1 + dt); if (G.rdown) G.c2 = Math.min(1.5, G.c2 + dt); } }
   { let ta = G.aim; if (G.auto) { const n = nearest(P.x, P.y, 650); if (n) ta = { x: n.x, y: n.y }; } G.tgt = ta; }
-  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
+  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
   if (G.sandbox) { const T = performance.now() * .001; fx.gnd(0, 0, 1100, [.5, .45, 1.2], .35, 1, 1, 0, 0, .3); void T; }
   // player ground glow
   fx.gnd(P.x, P.y, 34, [.15, .4, .7], .4, 0, 0, 0, 0, 1.2);
@@ -207,14 +217,14 @@ function blankTick(dt: number) {
   if (G.mdown && G.c1 > .25) fuseHold(dt, ang, aim, 1);
 }
 export function sbPower(id: string) {
-  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); clearUlts(); G.qn = 0;
+  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearUlts(); G.qn = 0;
   if (id === 'none') { G.pal = PAL.frost; G.mainCol = 0xdfe6ff; G.tint = makeTint(PAL.frost); G.sbPow = 'none'; E.length = 0; return; }
-  const M: any = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine] };
+  const M: any = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine], mia: [takeMia, evolveMia, MIA, PAL.mia], aethora: [takeAeth, evolveAeth, AETH, PAL.aethora] };
   const m = M[id]; m[0](); for (let i = 0; i < 7; i++) m[1](); setMain(m[2].c, m[3]); G.sbPow = id; E.length = 0;
 }
 export function sbUlt(id: number) { clearUlts(); G.ult = id; G.charge = 100; }
-export function sbInfuse(id: string, slot: number, lv: number) { W[id] = { lv }; INF[id] = slot; }
-export function sbClearInf() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; }
+export function sbInfuse(id: string, slot: number, lv: number) { W[id] = { lv }; INF[id] = slot; syncInf(); }
+export function sbClearInf() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; syncInf(); }
 export function sbSpawn(kind: string) {
   let ax = P.x + Math.cos(P.face) * 280, ay = P.y + Math.sin(P.face) * 280; const ar = Math.hypot(ax, ay); if (ar > 1000) { ax *= 1000 / ar; ay *= 1000 / ar; }
   if (kind === 'swarm') { for (let i = 0; i < 20; i++) spawn(i % 5 === 4 ? 1 : 0); return; }
@@ -223,7 +233,7 @@ export function sbSpawn(kind: string) {
   for (let i = 0; i < n; i++) { spawn(2); const e: any = E[E.length - 1]; const a = n > 1 ? i / n * TAU : 0, d = n > 1 ? 110 : 0; e.x = ax + Math.cos(a) * d; e.y = ay + Math.sin(a) * d; e.hp = e.mhp = 1e9; e.hold = 1e9; }
 }
 export function sbClear() { E.length = 0; }
-export function sbRefresh() { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); H.en = 1; G.charge = 100; P.hp = P.mhp; }
+export function sbRefresh() { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); H.en = 1; G.charge = 100; P.hp = P.mhp; }
 export function sbToggle(k: string) { G[k] = !G[k]; if (k === 'sbCd' && !G.sbCd) recalc(); return G[k]; }
 export function stepFrame(rdt: number) {
   let scale = 1; if (G.state === 'play') scale = seqTick(rdt); else if (G.state !== 'menu') scale = 0; else scale = .6;

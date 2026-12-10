@@ -79,7 +79,7 @@ export function tickTfx(dt: number) {
 const near = (x: number, y: number, R: number, n: number) => E.filter(e => !e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 < R * R).sort((a, b) => ((a.x - x) ** 2 + (a.y - y) ** 2) - ((b.x - x) ** 2 + (b.y - y) ** 2)).slice(0, n);
 const clampTo = (ax: number, ay: number, R: number) => { const dx = ax - P.x, dy = ay - P.y, l = Math.hypot(dx, dy); return l > R ? { x: P.x + dx / l * R, y: P.y + dy / l * R } : { x: ax, y: ay }; };
 export function techFx(pw: string, n: number, aim: { x: number; y: number }) {
-  const pal: Pal = ({ claws: PAL.blood, sword: PAL.dawn, void: PAL.abyss, space: PAL.space, dust: PAL.dust, shrine: PAL.shrine } as any)[pw]; if (!pal || n < 3) return;
+  const pal: Pal = ({ claws: PAL.blood, sword: PAL.dawn, void: PAL.abyss, space: PAL.space, dust: PAL.dust, shrine: PAL.shrine, mia: PAL.mia, aethora: PAL.aethora } as any)[pw]; if (!pal || n < 3) return;
   const ang = Math.atan2(aim.y - P.y, aim.x - P.x), c = Math.cos(ang), s = Math.sin(ang), a = clampTo(aim.x, aim.y, 520);
   const T = (k: string) => pw + n === k;
   if (T('claws3')) { tFan(P.x, P.y, ang, 1.5, 3, 300, pal, 20); lensPulse(P.x + c * 150, P.y + s * 150, 150, .5, .4); }
@@ -110,6 +110,20 @@ export function techFx(pw: string, n: number, aim: { x: number; y: number }) {
   else if (T('space7')) { tOrbit(2, 90, 7, pal); shellFx(P.x, P.y, 80, pal, 1.2, 6); }
   else if (T('space8')) { tCage(aim.x, aim.y, 200, pal, 1.8, false, 16); tImplode(aim.x, aim.y, 200, pal); }
   else if (T('space9')) { tImplode(P.x, P.y, 520, pal); tNova(P.x, P.y, 420, pal, true); }
+  else if (T('mia3')) { tFan(P.x, P.y, ang, 0, 1, 600, pal, 22); }
+  else if (T('mia4')) { tOrbit(6, 66, 7, pal); }
+  else if (T('mia5')) { tDash(P.x, P.y, aim.x, aim.y, pal, 30); }
+  else if (T('mia6')) { tOrbit(6, 62, 7, pal); shellFx(P.x, P.y, 70, pal, 1.2, 8); }
+  else if (T('mia7')) { tSweep(P.x, P.y, ang, 300, 420, pal); }
+  else if (T('mia8')) { tNova(aim.x, aim.y, 150, pal); }
+  else if (T('mia9')) { tCage(aim.x, aim.y, 190, pal, 1.4, false, 12); tImplode(aim.x, aim.y, 190, pal); }
+  else if (T('aethora3')) { tFan(P.x, P.y, ang, 0, 1, 460, pal, 20); }
+  else if (T('aethora4')) { tOrbit(5, 66, 7, pal); shellFx(P.x, P.y, 70, pal, 1.2, 8); }
+  else if (T('aethora5')) { tDash(P.x, P.y, aim.x, aim.y, pal, 30); }
+  else if (T('aethora6')) { tSweep(P.x, P.y, ang, 300, 420, pal); }
+  else if (T('aethora7')) { tCage(aim.x, aim.y, 200, pal, 1.4, false, 12); }
+  else if (T('aethora8')) { tNova(P.x, P.y, 200, pal); }
+  else if (T('aethora9')) { tOrbit(8, 70, 7, pal); }
   else if (T('shrine3')) { tFan(P.x, P.y, ang, 0, 1, 540, pal, 26); lensPulse(P.x + c * 180, P.y + s * 180, 160, .5, .4); }
   else if (T('shrine4')) { tFan(P.x, P.y, ang, .6, 5, 440, pal, 9); }
   else if (T('shrine5')) { tDash(P.x, P.y, a.x, a.y, pal, 34); }

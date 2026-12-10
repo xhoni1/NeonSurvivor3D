@@ -117,9 +117,9 @@ const cm1 = () => (G.fire1 ? G.cm1 : 1);
 const SPF = .4;
 const cm2 = () => (G.spReq ? G.cm2 : 1) * SPF;
 const sz = (m        ) => 1 + (m - 1) * .4;
-const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .5 : 1);
+const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .4 : 1);
 const needFor = (lv        ) => Math.floor(12 + lv * 9 + Math.pow(lv, 1.8));
-const rbReq = () => 30;   // every run needs level 30 to rebirth (the rebirth count no longer raises it)
+const rbReq = () => (G.rbRun > 0 ? 30 : 20);   // the first rebirth of a run needs level 20, later ones 30 (G.rbRun resets each new run)
 const rbMul = () => 1 + .25 * G.rb;
 
 function nearest(x        , y        , max = 1e9, skip                        )               {
@@ -146,7 +146,7 @@ function kill(e       , silent = false) {
 }
 function hurt(e       , d        , fx_        , fy_        , kb = 40) {
   if (e.dead || (e       ).ghost) return false;
-  const crit = Math.random() < P.crit; d *= P.pow * (crit ? 2 : 1) * (G.qn > 0 ? 1.5 : 1) * (G.over > 0 ? 1.3 : 1); if (e.curse && e.curse > 0) d *= 1.25;
+  const crit = Math.random() < P.crit; d *= P.pow * (crit ? 2 : 1) * (G.qn > 0 ? 2 : 1) * (G.over > 0 ? 1.3 : 1) * (G.infDmg || 1); if (e.curse && e.curse > 0) d *= 1.25;
   e.hp -= d; e.fl = 1; if (G.sandbox) G.dmgT = (G.dmgT || 0) + d;
   const a = Math.atan2(e.y - fy_, e.x - fx_); const kk = kb / (e.type === 4 ? 8 : e.type === 3 ? 3 : e.type === 2 ? 2 : 1);
   e.kx += Math.cos(a) * kk; e.ky += Math.sin(a) * kk;
@@ -202,10 +202,18 @@ const { G } = __m.core;
 const $ = (id        ) => document.getElementById(id) ;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 const NOTES                                                        = [
+  { v: '0.31', d: '10 Dec', items: [
+    ['FIXED', 'Esperanza, Space Law, Void Sovereign and Dust Release colours are less white: icy blue, violet, blue and amber instead of near-white.'],
+    ['FIXED', 'Mixed infusions no longer blow the screen out: each infusion draws dimmer the more you carry, and very bright stacked effects now roll off smoothly.'],
+    ['CHANGED', 'Infusions now stack damage: every infusion level adds +18% to all your damage, on top of their effects.'],
+    ['NEW', 'Power: Aethora, Soul Manipulation (Soul Grasp, Spirit Bind with a charged Soul Harvest, Life Drain, Soul Shield, Soul Walk, Restless Legion, Hourglass Stasis, Wailing Banshee, Reaping, and the Midnight ultimate).'],
+    ['NEW', 'Power: Mia, the Cosmic Enchantress with 9 techniques: Void Orb, Black Hole, Constellation Lance, Void Illusions, Dimensional Step (dash), Energy Absorption (block), Void Dragon, Shadow Phoenix, Star Devourer, and the Beyond All ultimate.'],
+  ] },
   { v: '0.30', d: '10 Dec', items: [
     ['NEW', 'Power: Cursed Blood Shrine (9 techniques, Black Flash, Shrine cuts).'],
     ['NEW', 'Ultimate: Malevolent Shrine (domain, endless cuts, cross-cut finish).'],
-    ['CHANGED', 'Rebirth always needs level 30 (no longer +10 per rebirth).'],
+    ['CHANGED', 'Queen of Anguish reworked: 14s reign, coronation nova, wing lashes, orbiting blades, impaling spikes, 2x damage, finale. Speed bonus fixed.'],
+    ['CHANGED', 'First rebirth of a run needs level 20, later ones 30. Enemies scale much less after rebirths (HP +18%, damage +5%, spawns +7% each).'],
     ['FIXED', 'Shrine Black Flash lunge no longer stops at the first enemy; it travels to your cursor.'],
     ['CHANGED', 'Every rebirth grants one infusion (no slot unlocking, none on level-ups); it mixes into both LMB and RMB automatically.'],
     ['CHANGED', 'Dash and block are unlocked from the start; block is now on E (RMB is mouse only).'],
@@ -569,7 +577,7 @@ return { FX };
 __m.vfx = (() => {
 // Reusable, palette-driven VFX primitives. Every function takes a Pal, so the same
 // shapes (crescent, lance, spikes, dome, wings...) can be re-coloured for any power.
-const { ctx, TAU, V, G } = __m.core;
+const { ctx, TAU, V, G, rnd } = __m.core;
 
                                                                    
 const PAL                      = {
@@ -577,10 +585,12 @@ const PAL                      = {
   void: { core: [1.7, .5, 2.7], mid: [.9, .25, 1.6], hot: [2.4, 1.6, 2.8] },
   frost: { core: [.4, 1.5, 2.7], mid: [.2, .8, 1.6], hot: [1.8, 2.4, 2.8] },
   gold: { core: [2.7, 1.6, .3], mid: [1.5, .8, .1], hot: [2.8, 2.4, 1.4] },
-  dawn: { core: [2.6, 2.8, 3.1], mid: [.9, 1.0, 1.5], hot: [3, 3, 3.2] },
-  abyss: { core: [1.3, 1.9, 3.2], mid: [.25, .4, 1.15], hot: [2.6, 2.8, 3.3] },
-  space: { core: [1.9, 1.7, 3.3], mid: [.5, .4, 1.25], hot: [2.8, 2.8, 3.4] },
-  dust: { core: [2.8, 2, .5], mid: [1.2, .75, .1], hot: [3.3, 3, 1.7] },
+  dawn: { core: [1.3, 1.9, 3.0], mid: [.45, .7, 1.4], hot: [2.0, 2.4, 3.0] },
+  abyss: { core: [1.3, 1.9, 3.2], mid: [.25, .4, 1.15], hot: [1.9, 2.3, 3.1] },
+  space: { core: [1.3, .9, 2.9], mid: [.4, .25, 1.2], hot: [2.0, 1.8, 3.0] },
+  dust: { core: [2.8, 2, .5], mid: [1.2, .75, .1], hot: [2.6, 2.2, 1.1] },
+  aethora: { core: [.2, 2.2, .55], mid: [.03, .7, .2], hot: [3.0, 2.4, .8] },
+  mia: { core: [2.0, .06, .3], mid: [.7, .01, .17], hot: [3.0, 2.0, 1.05] },
   shrine: { core: [2.3, .02, .1], mid: [.8, 0, .07], hot: [2.6, .5, .38] },
   toxic: { core: [.4, 2.6, .5], mid: [.2, 1.5, .3], hot: [1.8, 2.8, 1.4] },
 };
@@ -675,6 +685,58 @@ function tickSlashes(dt        ) {
     if (open > .03) { f.rib(ln(g * .55, 6), 2.4, 2.4, pal.core, .95 * open * fade, 0, 1.3); f.rib(ln(-g * .55, 6), 2.4, 2.4, pal.core, .95 * open * fade, 0, 1.3); } // glowing lips
     const hot = Math.max(0, 1 - s.t / .15);
     if (hot > 0) { f.rib(ln(0, 22), 7 * hot + 1, 1, [3, 2.6, 2.4], hot, 5, 1); f.rib(ln(0, 22), 26 * hot + 4, 26 * hot + 4, pal.mid, .55 * hot, 0, 1.3); } // white-hot flash line
+  }
+}
+
+/** Constellation: star points joined by thin twinkling gold threads. pts = flat [x,y,z,...]; closed joins the last point back to the first. */
+function constellation(pts          , pal     , a = 1, t = 0, closed = false) {
+  const f = fx(), n = pts.length / 3 | 0; if (n < 1) return;
+  for (let i = 0; i < n; i++) { const tw = .65 + .35 * Math.sin(t * 6 + i * 2.3); f.p(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 0, 0, 0, .1, 30 * tw, pal.hot, 4, 0, 0, a); f.p(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 0, 0, 0, .1, 10 * tw, [3, 3, 3], 0, 0, 0, a); }
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) { const j = (i + 1) % n, seg = [pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]]; f.rib(seg, 8, 8, pal.mid, .3 * a, 0, 0); f.rib(seg, 2.2, 2.2, pal.hot, .75 * a, 0, 0); }
+}
+/** Accretion disc around a black disc: slanted glowing rings (bright on one side), spiral arms, a hot photon ring, gravity lens and stars streaking inward. */
+function accretion(x        , y        , R        , pal     , a = 1, t = 0) {
+  const f = fx(); lens(x, y, R * 1.8, .8 * a);
+  f.gnd(x, y, R * 1.6, pal.mid, .26 * a, 0, 0, 0, 0, .8); f.gnd(x, y, R * .84, [0, 0, 0], .98 * a, 3, 0, 1, 0, 1.2);
+  const cols = [pal.hot, [pal.hot[0] * .8, pal.hot[1] * .55, pal.hot[2] * .35], pal.core, pal.mid];
+  for (let r = 0; r < 4; r++) { const rr = R * (1.08 + r * .24); for (let h = 0; h < 2; h++) { const pts           = []; for (let j = 0; j <= 20; j++) { const an = (h * 20 + j) / 40 * TAU; pts.push(x + Math.cos(an) * rr, 15 + r, y + Math.sin(an) * rr * .62); }
+    f.rib(pts, 9 - r * 1.6, 9 - r * 1.6, cols[r], (h ? .35 : 1) * a * (1 - r * .12), 0, .6); } }
+  for (let k = 0; k < 3; k++) { const pts           = []; for (let j = 0; j <= 14; j++) { const u = j / 14, an = k / 3 * TAU + t * 1.3 + u * 2.4, rr = R * (2.5 - 1.55 * u); pts.push(x + Math.cos(an) * rr, 13, y + Math.sin(an) * rr * .62); } f.rib(pts, 3, 9, pal.core, .5 * a, 0, 0); }
+  const ph           = []; for (let j = 0; j <= 36; j++) { const an = j / 36 * TAU; ph.push(x + Math.cos(an) * R * .9, 17, y + Math.sin(an) * R * .9 * .98); } f.rib(ph, 3, 3, pal.hot, .9 * a, 0, 0);
+  for (let i = 0; i < 3; i++) { const an = Math.random() * TAU, rr = R * (1.8 + Math.random() * .8); f.p(x + Math.cos(an) * rr, 12, y + Math.sin(an) * rr * .7, -Math.cos(an) * 190 - Math.sin(an) * 170, 0, -Math.sin(an) * 190 * .7 + Math.cos(an) * 170, .55, 7, pal.hot, 2, 1, 0, a); }
+}
+
+/** A ghost: hooded silhouette with a black body and green edge, hollow gold eyes, reaching arms and a tail of wisps. hd = heading, h = head height. */
+function ghost(x        , y        , h        , hd        , env        , t        , pal     , sc = 1) {
+  const f = fx(), fc = Math.cos(hd), fs = Math.sin(hd), pc = -fs, ps = fc, body           = [];
+  for (let j = 0; j <= 7; j++) { const u = j / 7, sw = Math.sin(t * 4 + u * 5) * 11 * u * sc; body.push(x - fc * u * 70 * sc + pc * sw, h * (1 - u * .86), y - fs * u * 70 * sc + ps * sw); }
+  f.rib(body, 56 * sc, 4, pal.mid, .4 * env, 0, 0); f.rib(body, 36 * sc, 2, [0, 0, 0], .95 * env, 4, 0); f.rib(body, 6 * sc, 1, pal.core, .75 * env, 0, 0);
+  for (let sd = -1; sd <= 1; sd += 2) { const arm           = []; for (let j = 0; j <= 4; j++) { const u = j / 4; arm.push(x + fc * (u * 40 * sc) + pc * sd * (12 + u * 20) * sc, h - 12 * sc - u * 8 * sc + Math.sin(t * 5 + u * 3 + sd) * 4 * sc, y + fs * (u * 40 * sc) + ps * sd * (12 + u * 20) * sc); }
+    f.rib(arm, 11 * sc, 2, [0, 0, 0], .93 * env, 4, 0); f.rib(arm, 4 * sc, 1, pal.core, .7 * env, 0, 0); }
+  for (let sd = -1; sd <= 1; sd += 2) f.p(x + fc * 12 * sc + pc * sd * 7 * sc, h + 4 * sc, y + fs * 12 * sc + ps * sd * 7 * sc, 0, 0, 0, .1, 15 * sc, pal.hot, 4, 0, 0, env);
+  f.p(x, h * .6, y, 0, 0, 0, .1, 90 * sc, pal.core, 0, 0, 0, .3 * env); if (Math.random() < .5) f.p(x - fc * 40 * sc + rnd(-12, 12), rnd(4, h), y - fs * 40 * sc + rnd(-12, 12), -fc * 30, rnd(10, 40), -fs * 30, .7, 7 * sc, pal.core, 0, 1.2, 0, env);
+}
+/** A gold clock laid on the ground: ticks, two rings, sweeping hands (ang = minute hand), green glow. */
+function clockFace(x        , y        , R        , pal     , a = 1, t = 0, ang = 0) {
+  const f = fx(); f.gnd(x, y, R * 1.3, pal.mid, .28 * a, 0, 0, 0, 0, .6); f.gnd(x, y, R, [0, 0, 0], .55 * a, 3, t * .05, 3, 0, .7); f.gnd(x, y, R * 1.02, pal.core, .65 * a, 1, .3, 0, 0, 1.1);
+  for (const [rr, w] of [[1.04, 4], [.9, 2]]              ) { const pts           = []; for (let j = 0; j <= 44; j++) { const an = j / 44 * TAU; pts.push(x + Math.cos(an) * R * rr, 5, y + Math.sin(an) * R * rr); } f.rib(pts, w, w, pal.hot, .9 * a, 0, 0); }
+  for (let i = 0; i < 12; i++) { const an = i / 12 * TAU - Math.PI / 2, big = i % 3 === 0, r0 = R * (big ? .74 : .84), r1 = R * (big ? 1.0 : .96); f.rib([x + Math.cos(an) * r0, 6, y + Math.sin(an) * r0, x + Math.cos(an) * r1, 6, y + Math.sin(an) * r1], big ? 5 : 2.4, big ? 5 : 2.4, pal.hot, a, 0, 0); }
+  const hand = (an        , L        , w        , c          ) => { const q = [x, 7, y, x + Math.cos(an) * L * .5, 7, y + Math.sin(an) * L * .5, x + Math.cos(an) * L, 7, y + Math.sin(an) * L]; f.rib(q, w * 2.6, w * .8, pal.mid, .45 * a, 0, 0); f.rib(q, w, w * .3, c, a, 0, 0); };
+  hand(ang - Math.PI / 2, R * .82, 3.6, pal.hot); hand(ang / 12 - Math.PI / 2, R * .5, 6, pal.core); hand(ang * 9 - Math.PI / 2, R * .9, 1.5, [1, 3, 1.2]);
+  f.p(x, 12, y, 0, 0, 0, .1, 34, pal.hot, 4, 0, 0, a); sigil(x, y, R * .62, pal, .3 * a, 6, -t * .2);
+}
+/** Soul wisps: green flames torn out of enemies that curl through the air back to the caster. tickWisps returns the healing (fraction of max HP) delivered this frame. */
+const wisps        = [];
+function soulWisp(x        , y        , heal = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, s: Math.random() * 6.28 }); }
+function clearWisps() { wisps.length = 0; }
+function tickWisps(dt        , tx        , ty        )         {
+  const f = fx(), pal = PAL.aethora; let heal = 0;
+  for (let i = wisps.length - 1; i >= 0; i--) {
+    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
+    const pt = (uu        ) => { const e = uu * uu * (3 - 2 * uu), dx = tx - w.x0, dy = ty - w.y0, L = Math.hypot(dx, dy) || 1, cur = Math.sin(uu * Math.PI) * 80 * Math.cos(w.s); return [w.x0 + dx * e - dy / L * cur, 22 + Math.sin(uu * Math.PI) * 70, w.y0 + dy * e + dx / L * cur]; };
+    const tr           = []; for (let k = 6; k >= 0; k--) { const q = pt(Math.max(0, u - k * .045)); tr.push(q[0], q[1], q[2]); }
+    f.rib(tr, 1, 13, pal.mid, .55, 0, 0); f.rib(tr, 1, 6, pal.core, .9, 0, 0); const h = pt(u); f.p(h[0], h[1], h[2], 0, 0, 0, .1, 26, pal.hot, 0, 0, 0, 1); f.p(h[0], h[1] + 4, h[2], 0, 0, 0, .1, 12, [3, 3, 3], 0, 0, 0, 1);
   }
 }
 
@@ -970,7 +1032,7 @@ function cube(x        , y        , s        , pal     , a = 1, t = 0) {
 }
 const rnd2 = (s        ) => (Math.random() - .5) * 2 * s * .8;
 
-return { PAL, ink, glow, stroke, crescent, lance, spikes, splat, clearStains, tickStains, slash, clearSlashes, tickSlashes, ringBurst, gush, dome, lens, resolveLens, lensPulse, shell, shellFx, tickShells, clearShells, runeRing, plasma, cosmicEye, wings, mark, starburst, palFromHex, makeTint, helix, beam, trail, sigil, pop, tickPops, sword, swordUp, impact, tickImpact, spearV, blackHole, eclipse, chains, galaxy, grid, portal, rift, constellation, ghost, cube };
+return { PAL, ink, glow, stroke, crescent, lance, spikes, splat, clearStains, tickStains, slash, clearSlashes, tickSlashes, constellation, accretion, ghost, clockFace, soulWisp, clearWisps, tickWisps, ringBurst, gush, dome, lens, resolveLens, lensPulse, shell, shellFx, tickShells, clearShells, runeRing, plasma, cosmicEye, wings, mark, starburst, palFromHex, makeTint, helix, beam, trail, sigil, pop, tickPops, sword, swordUp, impact, tickImpact, spearV, blackHole, eclipse, chains, galaxy, grid, portal, rift, constellation, ghost, cube };
 })();
 
 // ---- scene ----
@@ -988,7 +1050,7 @@ const eV = "attribute vec3 aC; attribute float aF; attribute float aS;\nuniform 
 const eF = "uniform float uT; varying vec3 vC; varying float vF; varying float vS; varying vec3 vMV; varying vec3 vWp; uniform vec4 uL[16]; uniform vec3 uLC[16];\nvoid main(){\n  vec3 n=normalize(cross(dFdx(vMV),dFdy(vMV)));\n  float fr=pow(max(1.-abs(dot(n,normalize(-vMV))),0.),2.);\n  float lit=.5+.5*n.y;\n  vec3 c=vC*(.05+.09*lit)+vC*fr*.28;\n  { vec3 nw=normalize(cross(dFdx(vWp),dFdy(vWp))); vec3 add=vec3(0.);\n    for(int i=0;i<16;i++){ vec4 l=uL[i]; if(l.w>0.){ vec3 tl=vec3(l.x,24.,l.y)-vWp; float d2=length(tl.xz); float att=l.w*exp(-pow(d2/l.z,2.)*2.); float nd=max(dot(nw,normalize(tl)),0.); add+=uLC[i]*att*(.2+.8*nd); } }\n    add=min(add,vec3(1.5)); c+=vC*add*.7+add*.1; }\n  if(vS>0.){ c=mix(c,vec3(.5,.5,.55),.5); }\n  c=mix(c,vec3(1.4),vF);\n  gl_FragColor=vec4(c,1.);\n}\n";
 const gV = "varying vec3 vW;\nvoid main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }\n";
 const gF = "uniform float uT; uniform vec2 uP; uniform vec3 uTint; uniform float uPulse; uniform vec4 uL[16]; uniform vec3 uLC[16]; varying vec3 vW;\nvoid main(){\n  vec2 g=vW.xz/50.; vec2 f=abs(fract(g-.5)-.5)/fwidth(g); float line=1.-min(min(f.x,f.y),1.);\n  float d=length(vW.xz-uP); float fade=exp(-d*d/(900.*900.));\n  vec3 col=vec3(.018,.016,.024)+vec3(.05,.05,.07)*line*.35*fade;\n  // dynamic light from effects: panels catch light, grid lines glow, a faint sheen follows the lit area\n  float cell=fract(sin(dot(floor(g),vec2(12.9898,78.233)))*43758.5453);\n  vec3 add=vec3(0.);\n  for(int i=0;i<16;i++){ vec4 l=uL[i]; if(l.w>0.){ float d2=length(vW.xz-l.xy); float att=l.w*exp(-pow(d2/l.z,2.)*2.2); add+=uLC[i]*att; } }\n  add=min(add,vec3(1.5)); float panel=.55+.45*cell;\n  col+=add*(.075*panel+line*.34)+add*.03*smoothstep(.0,1.,cell)*step(.85,cell);\n  gl_FragColor=vec4(col,1.);\n}\n";
-const postF = "uniform sampler2D tDiffuse; uniform float uT,uAb,uGl,uInv,uVig,uAsp,uSeed,uFlash,uExp;\nuniform vec4 uShock[4]; uniform vec4 uLens[6]; uniform vec4 uBeam; uniform vec2 uBeamP; uniform vec3 uPinch; uniform vec3 uSlash;\nvarying vec2 vUv;\nvec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\nvoid main(){\n  vec2 uv=vUv; vec2 asp=vec2(uAsp,1.); vec2 d=vec2(0.);\n  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w>0.){ vec2 dd=(uv-s.xy)*asp; float r=length(dd); float m=exp(-pow((r-s.z)/.05,2.))*s.w; d+=normalize(dd+1e-5)*m*.035/asp; } }\n  if(uPinch.z>0.){ vec2 dd=(uv-uPinch.xy)*asp; float r=length(dd); d-=normalize(dd+1e-5)*uPinch.z*.09*exp(-r*2.5)/asp; }\n  for(int i=0;i<6;i++){ vec4 s=uLens[i]; if(s.w!=0.){ float R=abs(s.z); float ring=s.z<0.?0.:1.; vec2 dd=(uv-s.xy)*asp; float r=length(dd); float m=exp(-pow(r/R,2.))*ring; vec2 n=dd/(r+1e-4); float k=s.w*.5; d-=(n*m*.07+vec2(-n.y,n.x)*m*.045)*k/asp; float rim=exp(-pow((r-R*.85)/(R*.1),2.)); d+=n*rim*.014*k/asp; } }\n  if(uBeamP.y>0.){ vec2 ba=uBeam.xy*asp, bb=uBeam.zw*asp, bp=uv*asp; vec2 ab=bb-ba; float bl=length(ab)+1e-4; float bt=clamp(dot(bp-ba,ab)/(bl*bl),0.,1.); float bd=length(bp-(ba+ab*bt)); float bm=exp(-pow(bd/uBeamP.x,2.))*smoothstep(0.,.06,bt)*(1.-smoothstep(.9,1.,bt));\n    vec2 bn=vec2(-ab.y,ab.x)/bl; float wv=.5*sin(bt*bl*90.-uT*20.)+.5*sin(bt*bl*37.+uT*11.); d+=bn*(wv*bm*uBeamP.y*.009)/asp; }\n  if(uGl>0.){ float row=floor(uv.y*30.+floor(uT*13.)); float gh=hash11(row+uSeed); if(gh>1.-uGl*.3) d.x+=(hash11(row*3.1+uSeed)-.5)*.14*uGl;\n    float blk=floor(uv.y*7.+uSeed); if(hash11(blk*5.+floor(uT*9.))>1.-uGl*.15) d.x-=.05*uGl; }\n  uv+=d;\n  vec2 dir=(vUv-.5)*(uAb+uGl*.012);\n  vec3 c=vec3(texture2D(tDiffuse,uv+dir).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-dir).b);\n  c=aces(c*uExp);\n  { float lum=dot(c,vec3(.3,.59,.11)); c=mix(c*vec3(.93,.98,1.07),c*vec3(1.06,1.,.93),smoothstep(.22,.8,lum)); c=mix(c,c*c*(3.-2.*c),.18); }   // split-tone grade: cool shadows, warm highlights, gentle contrast\n  if(uInv>.5){\n    float l=dot(c,vec3(.3,.59,.11));\n    vec2 q=(vUv-.5)*asp; float an=atan(q.y,q.x); float r=length(q);\n    if(uInv<1.5){ float v=step(.22,l); c=vec3(v); float sl=step(.8,hash11(floor(an*70.)+uSeed))*smoothstep(.12,.55,r); c=max(c,vec3(sl)); }\n    else { c=vec3(1.)-c; float sl=step(.88,hash11(floor(an*50.)+uSeed*2.))*smoothstep(.1,.5,r); c=mix(c,vec3(0.),sl); }\n  }\n  if(uSlash.z>0.){ vec2 q=(vUv-.5)*asp; vec2 dv=vec2(cos(uSlash.x),sin(uSlash.x)); float dist=abs(dot(q,vec2(-dv.y,dv.x)));\n    float line=exp(-pow(dist/(.004+.03*(1.-uSlash.y)),2.)); c=mix(c,vec3(uInv>.5?(uInv<1.5?.0:1.):1.)*(uInv>.5?0.:1.),line*uSlash.z*(uInv>.5?1.:.9)); }\n  float vg=smoothstep(.25,.95,length(vUv-.5))*uVig; c*=1.-vg;\n  c+=vec3(uFlash);\n  c=pow(clamp(c,0.,1.),vec3(1./2.2));\n  gl_FragColor=vec4(c,1.);\n}\n";
+const postF = "uniform sampler2D tDiffuse; uniform float uT,uAb,uGl,uInv,uVig,uAsp,uSeed,uFlash,uExp;\nuniform vec4 uShock[4]; uniform vec4 uLens[6]; uniform vec4 uBeam; uniform vec2 uBeamP; uniform vec3 uPinch; uniform vec3 uSlash;\nvarying vec2 vUv;\nvec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\nvoid main(){\n  vec2 uv=vUv; vec2 asp=vec2(uAsp,1.); vec2 d=vec2(0.);\n  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w>0.){ vec2 dd=(uv-s.xy)*asp; float r=length(dd); float m=exp(-pow((r-s.z)/.05,2.))*s.w; d+=normalize(dd+1e-5)*m*.035/asp; } }\n  if(uPinch.z>0.){ vec2 dd=(uv-uPinch.xy)*asp; float r=length(dd); d-=normalize(dd+1e-5)*uPinch.z*.09*exp(-r*2.5)/asp; }\n  for(int i=0;i<6;i++){ vec4 s=uLens[i]; if(s.w!=0.){ float R=abs(s.z); float ring=s.z<0.?0.:1.; vec2 dd=(uv-s.xy)*asp; float r=length(dd); float m=exp(-pow(r/R,2.))*ring; vec2 n=dd/(r+1e-4); float k=s.w*.5; d-=(n*m*.07+vec2(-n.y,n.x)*m*.045)*k/asp; float rim=exp(-pow((r-R*.85)/(R*.1),2.)); d+=n*rim*.014*k/asp; } }\n  if(uBeamP.y>0.){ vec2 ba=uBeam.xy*asp, bb=uBeam.zw*asp, bp=uv*asp; vec2 ab=bb-ba; float bl=length(ab)+1e-4; float bt=clamp(dot(bp-ba,ab)/(bl*bl),0.,1.); float bd=length(bp-(ba+ab*bt)); float bm=exp(-pow(bd/uBeamP.x,2.))*smoothstep(0.,.06,bt)*(1.-smoothstep(.9,1.,bt));\n    vec2 bn=vec2(-ab.y,ab.x)/bl; float wv=.5*sin(bt*bl*90.-uT*20.)+.5*sin(bt*bl*37.+uT*11.); d+=bn*(wv*bm*uBeamP.y*.009)/asp; }\n  if(uGl>0.){ float row=floor(uv.y*30.+floor(uT*13.)); float gh=hash11(row+uSeed); if(gh>1.-uGl*.3) d.x+=(hash11(row*3.1+uSeed)-.5)*.14*uGl;\n    float blk=floor(uv.y*7.+uSeed); if(hash11(blk*5.+floor(uT*9.))>1.-uGl*.15) d.x-=.05*uGl; }\n  uv+=d;\n  vec2 dir=(vUv-.5)*(uAb+uGl*.012);\n  vec3 c=vec3(texture2D(tDiffuse,uv+dir).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-dir).b);\n  { float mx=max(c.r,max(c.g,c.b)); if(mx>1.){ float k=1.+(mx-1.)/(1.+(mx-1.)*2.4); c*=k/mx; } }   /* colour-preserving shoulder: stacked HDR glows keep their tint instead of clipping to white */\n  c=aces(c*uExp);\n  { float lum=dot(c,vec3(.3,.59,.11)); c=mix(c*vec3(.93,.98,1.07),c*vec3(1.06,1.,.93),smoothstep(.22,.8,lum)); c=mix(c,c*c*(3.-2.*c),.18); }   // split-tone grade: cool shadows, warm highlights, gentle contrast\n  if(uInv>.5){\n    float l=dot(c,vec3(.3,.59,.11));\n    vec2 q=(vUv-.5)*asp; float an=atan(q.y,q.x); float r=length(q);\n    if(uInv<1.5){ float v=step(.22,l); c=vec3(v); float sl=step(.8,hash11(floor(an*70.)+uSeed))*smoothstep(.12,.55,r); c=max(c,vec3(sl)); }\n    else { c=vec3(1.)-c; float sl=step(.88,hash11(floor(an*50.)+uSeed*2.))*smoothstep(.1,.5,r); c=mix(c,vec3(0.),sl); }\n  }\n  if(uSlash.z>0.){ vec2 q=(vUv-.5)*asp; vec2 dv=vec2(cos(uSlash.x),sin(uSlash.x)); float dist=abs(dot(q,vec2(-dv.y,dv.x)));\n    float line=exp(-pow(dist/(.004+.03*(1.-uSlash.y)),2.)); c=mix(c,vec3(uInv>.5?(uInv<1.5?.0:1.):1.)*(uInv>.5?0.:1.),line*uSlash.z*(uInv>.5?1.:.9)); }\n  float vg=smoothstep(.25,.95,length(vUv-.5))*uVig; c*=1.-vg;\n  c+=vec3(uFlash);\n  c=pow(clamp(c,0.,1.),vec3(1./2.2));\n  gl_FragColor=vec4(c,1.);\n}\n";
 
 const R      = { w: 1, h: 1, pr: 1 };
 const ENM = 300;
@@ -1121,7 +1183,7 @@ function updateVisuals(dt        , rt        ) {
   const sa = u.uShock.value                   ; for (let i = 0; i < 4; i++) sa[i].set(0, 0, 0, 0);
   for (let i = V.shocks.length - 1; i >= 0; i--) { const s = V.shocks[i]; s.life -= dt; s.r += s.vr * dt; if (s.life <= 0) { V.shocks.splice(i, 1); continue; }
     const c = fx.project(s.x, s.z), e = fx.project(s.x + s.r, s.z); const rad = Math.hypot((e[0] - c[0]) * aspect, e[1] - c[1]); sa[i].set(c[0], c[1], rad, s.str * (s.life / s.l0)); }
-  bloom.strength = 0.4 + V.gl * 0.2 + V.flash * 0.3;
+  bloom.strength = 0.3 + V.gl * 0.2 + V.flash * 0.25;
 }
 function render() { R.comp.render(); }
 
@@ -1150,10 +1212,12 @@ const WD = [
 ];
 const W                      = {}; // owned infusions: { lv }
 const INF                         = {}; // infusion id -> technique slot it is attached to
-function giveWeapon(id        , slot         ) { if (W[id]) W[id].lv++; else W[id] = { lv: 1 }; if (slot !== undefined) INF[id] = slot; }
+/** every infusion level adds +18% to ALL your damage (main power included), so infusions stack damage, not only effects */
+function syncInf() { let n = 0; for (const k in W) n += W[k].lv; G.infDmg = 1 + .18 * n; }
+function giveWeapon(id        , slot         ) { if (W[id]) W[id].lv++; else W[id] = { lv: 1 }; if (slot !== undefined) INF[id] = slot; syncInf(); }
 
 const TH        = [], TW        = [], SKY        = [], BM        = [], ARC        = [], MET        = [], ZN        = [], ORB        = [], PRJ        = [], RG        = [], HT                         = {};
-function resetFuse() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; ARC.length = MET.length = ZN.length = ORB.length = PRJ.length = RG.length = SKY.length = BM.length = TH.length = TW.length = 0; G.abT = 0; clearShells(); for (const k in HT) delete HT[k]; G.aegis = 0; G.over = 0; }
+function resetFuse() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; G.infDmg = 1; ARC.length = MET.length = ZN.length = ORB.length = PRJ.length = RG.length = SKY.length = BM.length = TH.length = TW.length = 0; G.abT = 0; clearShells(); for (const k in HT) delete HT[k]; G.aegis = 0; G.over = 0; }
 const pal = () => G.pal || PAL.blood;
 const tgt = () => G.tgt || { x: P.x + Math.cos(P.face) * 220, y: P.y + Math.sin(P.face) * 220 };
 const dm = () => (20 + 3.5 * P.lv) * .7;
@@ -1224,7 +1288,10 @@ function fuseCast(slot        ) {
   for (const id of ids) { const L = W[id].lv; fire(id, L, dm() * (1 + .25 * (L - 1)) * amp, P.x, P.y, T.x, T.y, ang, ids.filter(k => k !== id), ch); }
 }
 /** every frame the LMB channel is held: each infusion becomes a sustained stream. returns a damage multiplier for the channel itself */
-function fuseHold(dt        , ang        , aim                          , m        )         {
+/** the more infusions you carry the dimmer each one draws, so mixing never blows the screen out */
+const infAm = () => { let n = 0; for (const k in W) n++; return Math.max(.5, 1 / (1 + .16 * Math.max(0, n - 1))); };
+function fuseHold(dt        , ang        , aim                          , m        )         { const f = ctx.fx, a0 = f.am; f.am = a0 * infAm(); try { return fuseHoldIn(dt, ang, aim, m); } finally { f.am = a0; } }
+function fuseHoldIn(dt        , ang        , aim                          , m        )         {
   const ids = idsAt(1); if (!ids.length) return 1; let fm = 1; const fx = ctx.fx, p = pal(), T = performance.now() * .001;
   const c = Math.cos(ang), s = Math.sin(ang), tick = (k        , every        ) => { HT[k] = (HT[k] || 0) - dt; if (HT[k] > 0) return false; HT[k] = every; return true; };
   for (const id of ids) { const L = W[id].lv, d = dm() * (1 + .25 * (L - 1)) * m * (ids.includes('aegis') && ids.length > 1 ? 1.35 : 1), pl = ids.filter(k => k !== id);
@@ -1249,7 +1316,8 @@ function fuseHold(dt        , ang        , aim                          , m     
   return fm * (ids.length >= 2 ? 1.1 : 1);
 }
 
-function tickFuse(dt        ) {
+function tickFuse(dt        ) { const f = ctx.fx, a0 = f.am; f.am = a0 * infAm(); try { tickFuseIn(dt); } finally { f.am = a0; } }
+function tickFuseIn(dt        ) {
   tickShells(dt);
   const fx = ctx.fx, p = pal(), play = G.state === 'play' && dt > 0, T = performance.now() * .001;
   if (play) { if (G.aegis > 0) G.aegis -= dt; if (G.over > 0) G.over -= dt; }
@@ -1360,7 +1428,7 @@ function tickFuse(dt        ) {
     if (o.hist.length >= 6) fx.rib(o.hist, 14, 2, p.mid, .8, 2, 0); fx.p(o.x, 20, o.y, 0, 0, 0, .1, 44, p.mid, 2, 0, 0, 1); fx.p(o.x, 20, o.y, 0, 0, 0, .1, 20, p.hot, 0, 0, 0, 1); }
 }
 
-return { WD, W, INF, giveWeapon, resetFuse, FUS, infMap, fuseCast, fuseHold, tickFuse };
+return { WD, W, INF, syncInf, giveWeapon, resetFuse, FUS, infMap, fuseCast, fuseHold, tickFuse };
 })();
 
 // ---- tfx ----
@@ -1446,7 +1514,7 @@ function tickTfx(dt        ) {
 const near = (x        , y        , R        , n        ) => E.filter(e => !e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 < R * R).sort((a, b) => ((a.x - x) ** 2 + (a.y - y) ** 2) - ((b.x - x) ** 2 + (b.y - y) ** 2)).slice(0, n);
 const clampTo = (ax        , ay        , R        ) => { const dx = ax - P.x, dy = ay - P.y, l = Math.hypot(dx, dy); return l > R ? { x: P.x + dx / l * R, y: P.y + dy / l * R } : { x: ax, y: ay }; };
 function techFx(pw        , n        , aim                          ) {
-  const pal      = ({ claws: PAL.blood, sword: PAL.dawn, void: PAL.abyss, space: PAL.space, dust: PAL.dust, shrine: PAL.shrine }       )[pw]; if (!pal || n < 3) return;
+  const pal      = ({ claws: PAL.blood, sword: PAL.dawn, void: PAL.abyss, space: PAL.space, dust: PAL.dust, shrine: PAL.shrine, mia: PAL.mia, aethora: PAL.aethora }       )[pw]; if (!pal || n < 3) return;
   const ang = Math.atan2(aim.y - P.y, aim.x - P.x), c = Math.cos(ang), s = Math.sin(ang), a = clampTo(aim.x, aim.y, 520);
   const T = (k        ) => pw + n === k;
   if (T('claws3')) { tFan(P.x, P.y, ang, 1.5, 3, 300, pal, 20); lensPulse(P.x + c * 150, P.y + s * 150, 150, .5, .4); }
@@ -1477,6 +1545,20 @@ function techFx(pw        , n        , aim                          ) {
   else if (T('space7')) { tOrbit(2, 90, 7, pal); shellFx(P.x, P.y, 80, pal, 1.2, 6); }
   else if (T('space8')) { tCage(aim.x, aim.y, 200, pal, 1.8, false, 16); tImplode(aim.x, aim.y, 200, pal); }
   else if (T('space9')) { tImplode(P.x, P.y, 520, pal); tNova(P.x, P.y, 420, pal, true); }
+  else if (T('mia3')) { tFan(P.x, P.y, ang, 0, 1, 600, pal, 22); }
+  else if (T('mia4')) { tOrbit(6, 66, 7, pal); }
+  else if (T('mia5')) { tDash(P.x, P.y, aim.x, aim.y, pal, 30); }
+  else if (T('mia6')) { tOrbit(6, 62, 7, pal); shellFx(P.x, P.y, 70, pal, 1.2, 8); }
+  else if (T('mia7')) { tSweep(P.x, P.y, ang, 300, 420, pal); }
+  else if (T('mia8')) { tNova(aim.x, aim.y, 150, pal); }
+  else if (T('mia9')) { tCage(aim.x, aim.y, 190, pal, 1.4, false, 12); tImplode(aim.x, aim.y, 190, pal); }
+  else if (T('aethora3')) { tFan(P.x, P.y, ang, 0, 1, 460, pal, 20); }
+  else if (T('aethora4')) { tOrbit(5, 66, 7, pal); shellFx(P.x, P.y, 70, pal, 1.2, 8); }
+  else if (T('aethora5')) { tDash(P.x, P.y, aim.x, aim.y, pal, 30); }
+  else if (T('aethora6')) { tSweep(P.x, P.y, ang, 300, 420, pal); }
+  else if (T('aethora7')) { tCage(aim.x, aim.y, 200, pal, 1.4, false, 12); }
+  else if (T('aethora8')) { tNova(P.x, P.y, 200, pal); }
+  else if (T('aethora9')) { tOrbit(8, 70, 7, pal); }
   else if (T('shrine3')) { tFan(P.x, P.y, ang, 0, 1, 540, pal, 26); lensPulse(P.x + c * 180, P.y + s * 180, 160, .5, .4); }
   else if (T('shrine4')) { tFan(P.x, P.y, ang, .6, 5, 440, pal, 9); }
   else if (T('shrine5')) { tDash(P.x, P.y, a.x, a.y, pal, 34); }
@@ -1875,7 +1957,7 @@ const { E, P, G, V, ctx, rnd, TAU, hurt, nearest } = __m.core;
 const { addShock } = __m.scene;
 const { snd } = __m.audio;
 const { fuseHold } = __m.fuse;
-const { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash } = __m.vfx;
+const { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash, constellation, clockFace, soulWisp } = __m.vfx;
 
 const H      = { en: 1, delay: 0, on: 0, act: false, mult: 1, tk: 0, vol: []         , vt: 0, sing: null        };
 function resetHold() { H.en = 1; H.delay = 0; H.on = 0; H.act = false; H.tk = 0; H.vt = 0; H.vol.length = 0; H.sing = null; }
@@ -1970,6 +2052,23 @@ function holdIn(kind        , dt        , pal     , ang        , base        , a
     for (const e of tg) { const rr = e.r + 14 + 3 * Math.sin(T * 14); fx.gnd(e.x, e.y, rr, pal.core, .6, 1, .3, 0, T * 2, 1.2);      // lock-on ring
       if (tick) { const a0 = Math.random() * Math.PI, L = 150 + e.r * 2.6; slash(e.x, e.y, a0, L, .9); slash(e.x, e.y, a0 + 1.15, L * .8, .8); hurt(e, base * .4 * m, P.x, P.y, 10); fx.burst(e.x, e.r, e.y, 4, 190, .32, 7, pal.hot, 2, .5); } }
     if (!tg.length && tick && Math.random() < .6) { const q = Math.random() * TAU, rd = Math.random() * Rr * .8; slash(aim.x + Math.cos(q) * rd, aim.y + Math.sin(q) * rd, Math.random() * Math.PI, 130, .7); }
+  } else if (kind === 'mia' && H.act) { // Telekinesis: five dark orbs circle the cursor, joined into a gold pentagram; whatever is inside is dragged in and ground down
+    if (tick) H.tk = .12; const R0 = 92, op           = [];
+    fx.gnd(aim.x, aim.y, R0 * 1.9, pal.mid, .2 * m, 0, 0, 0, 0, .7); fx.gnd(aim.x, aim.y, R0 * .7, [0, 0, 0], .55 * m, 3, T * .1, 2, 0, .6); fx.gnd(aim.x, aim.y, R0 * 1.1, pal.core, .5 * m, 1, .3, 0, 0, 1.2);
+    for (let k = 0; k < 5; k++) { const an = T * 2.7 + k / 5 * TAU, px = aim.x + Math.cos(an) * R0, pz = aim.y + Math.sin(an) * R0;
+      fx.gnd(px, pz, 17, [0, 0, 0], .98, 3, 0, k, 0, 24); fx.gnd(px, pz, 27, pal.core, .65 * m, 1, .3, 0, 0, 1.3); fx.p(px + rnd(-6, 6), 24, pz + rnd(-6, 6), rnd(-20, 20), rnd(10, 50), rnd(-20, 20), .4, 6, pal.hot, 0, 1.4, 0, m); op.push(px, 24, pz); }
+    constellation([op[0], op[1], op[2], op[6], op[7], op[8], op[12], op[13], op[14], op[3], op[4], op[5], op[9], op[10], op[11]], pal, m, T, true);   // pentagram order
+    for (const e of E) { if (e.dead) continue; const dx = aim.x - e.x, dy = aim.y - e.y, d2 = dx * dx + dy * dy; if (d2 > (R0 * 2.6 + e.r) ** 2 || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue; const d = Math.sqrt(d2) || 1;
+      if (e.type < 4) { e.x += dx / d * 180 * m * dt; e.y += dy / d * 180 * m * dt; } fx.rib([aim.x, 22, aim.y, (aim.x + e.x) / 2, 28, (aim.y + e.y) / 2, e.x, 20, e.y], 1.6, 1.6, pal.hot, .55 * m, 0, 0);
+      if (tick && d < R0 * 1.7 + e.r) { hurt(e, base * .34 * m, aim.x, aim.y, 0); fx.burst(e.x, e.r, e.y, 3, 170, .3, 7, pal.hot, 2, .5); } }
+  } else if (kind === 'aethora' && H.act) { // Soul clock: a gold clock opens at the cursor; its minute hand sweeps and rips souls from everything it passes
+    if (tick) H.tk = .12; const R0 = 150, hand = T * 2.4;
+    clockFace(aim.x, aim.y, R0, pal, m, T, hand);
+    const ha = hand - Math.PI / 2, hs           = [aim.x, 9, aim.y, aim.x + Math.cos(ha) * R0 * .82, 9, aim.y + Math.sin(ha) * R0 * .82]; fx.rib(hs, 30, 4, pal.mid, .5 * m, 0, 0);
+    for (let q = 0; q < 2; q++) { const u = Math.random(), an = ha - Math.random() * .5; fx.p(aim.x + Math.cos(an) * R0 * u, 12, aim.y + Math.sin(an) * R0 * u, 0, rnd(20, 70), 0, .5, 6, pal.hot, 0, 1.2, 0, m); }
+    for (const e of E) { if (e.dead) continue; const dx = e.x - aim.x, dy = e.y - aim.y, d2 = dx * dx + dy * dy; if (d2 > (R0 + e.r) ** 2 || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue;
+      const da0 = Math.atan2(dy, dx) - ha, da = Math.atan2(Math.sin(da0), Math.cos(da0)); const swept = da < .05 && da > -.5;   // behind the minute hand
+      if (tick) { hurt(e, base * (swept ? .7 : .3) * m, aim.x, aim.y, 0); if (swept && Math.random() < .5) soulWisp(e.x, e.y, .0015); fx.burst(e.x, e.r, e.y, 2, 150, .3, 7, pal.hot, 2, .5); } }
   } else if (kind === 'dust' && H.act) { // Jinton: thin, precise golden laser that erases whatever it crosses
     const L = 580, w = 8 * (.6 + .4 * m); if (tick) H.tk = .08;
     beamFx(P.x + c * 24, P.y + s * 24, P.x + c * L, P.y + s * L, pal, w, m);
@@ -2064,13 +2163,41 @@ function dash() {
 function prison() { use(8); PR.push({ x: AP.x, y: AP.y, R: 150, t: 0, dur: 2.6, d: bd() * 5, tk: 0, s: Math.random() * 9 }); snd.boom(); }
 function curse() { use(9); pay(.04); const R = 500; for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < R * R) e.curse = 6; } NV.push({ x: P.x, y: P.y, R, t: 0, dur: .6, s: 7 }); impact(P.x, P.y, .06, pal); snd.boom(); }
 
-function startQueen() { G.qn = 12; V.flash = 1; V.shake = 1; impact(P.x, P.y, .12, pal); P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); snd.boom(); }
+const QD = 14;   // Queen of Anguish lasts 14s
+const Q      = { wt: 0, et: 0, at: 0, sw: [], ex: [] };
+function queenNova(R        , mul        ) {
+  for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, bd() * mul, P.x, P.y, 420, true); }
+  NV.push({ x: P.x, y: P.y, R, t: 0, dur: .7, s: 4 }); addShock(P.x, P.y, 10, R * 2, 1.3, .6); lensPulse(P.x, P.y, R * 1.6, 1, .7, true); shellFx(P.x, P.y, R * .8, pal, 1.4, 2); gush(P.x, P.y, pal, 50, 460); splat(P.x, P.y, R * .8, pal); V.shake = 1; snd.boom();
+}
+/** Coronation: a blood nova throws everything back, then for 14s you reign: wing lashes, blood blades, impaling spikes, blood rain, 2x damage, fast cooldowns, invulnerable */
+function startQueen() { G.qn = QD; Q.wt = .3; Q.et = 1; Q.at = 0; Q.sw.length = Q.ex.length = 0; V.flash = 1; impact(P.x, P.y, .12, pal); P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); queenNova(560, 9); }
 const clawsSlots = () => STAGES.map((s, i) => ({ k: String(i + 1), n: s.s, cd: Math.max(0, C.cd[i + 1]), max: C.mx[i + 1] || 1, on: C.st >= i + 1 || FREE.includes(i + 1) }));
 
 function tickClaws(dt        ) {
   tickStains(dt);
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001;
-  if (G.qn > 0) { if (play) { G.qn -= dt; P.inv = Math.max(P.inv, .05); heal(P.mhp * .03 * dt); } wings(P.x, P.y, Math.min(1, G.qn * 2, (12 - G.qn) * 3), T, pal); if (G.qn <= 0) G.qn = 0; }
+  if (G.qn > 0) {
+    const env = Math.min(1, G.qn * 2, (QD - G.qn) * 3);
+    if (play) { G.qn -= dt; P.inv = Math.max(P.inv, .05); heal(P.mhp * .04 * dt);
+      Q.at -= dt; if (Q.at <= 0) { Q.at = .2; for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (150 + e.r) ** 2) hit(e, bd() * .9, P.x, P.y, 140, true); } }   // blood blades shred whatever is close
+      Q.wt -= dt; if (Q.wt <= 0) { Q.wt = .55; const tg = nearest(P.x, P.y, 420); if (tg) { const a0 = Math.atan2(tg.y - P.y, tg.x - P.x); Q.sw.push({ a: a0, t: 0 });   // wing lash toward the nearest enemy
+          for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > (360 + e.r) ** 2) continue; let da = Math.atan2(dy, dx) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < .85) { hit(e, bd() * 3.4, P.x, P.y, 300, true); heal(P.mhp * .004); } }
+          addShock(P.x, P.y, 10, 520, .7, .35); V.shake = Math.max(V.shake, .3); } }
+      Q.et -= dt; if (Q.et <= 0) { Q.et = 2.2; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 560 * 560).sort(() => Math.random() - .5).slice(0, 6); for (const e of tg) Q.ex.push({ x: e.x, y: e.y, t: 0, done: false, s: Math.random() * 9 }); }   // impaling spikes
+    }
+    wings(P.x, P.y, env * 1.2, T, pal);
+    fx.gnd(P.x, P.y, 190, pal.mid, .32 * env, 0, 0, 0, 0, .7); fx.gnd(P.x, P.y, 150, pal.core, .5 * env, 1, .2, 0, 0, 1.2); sigil(P.x, P.y, 140, pal, .45 * env, 7, T * .5); fx.lit(P.x, P.y, 320, pal.core, .5 * env);
+    { const halo           = []; for (let j = 0; j <= 28; j++) { const an = j / 28 * TAU + T * 1.4; halo.push(P.x + Math.cos(an) * 34, 98, P.y + Math.sin(an) * 34 * .9); } fx.rib(halo, 16, 16, pal.mid, .5 * env, 0, 0); fx.rib(halo, 4, 4, pal.hot, env, 8, 0); }   // crown of light
+    for (let k = 0; k < 6; k++) { const an = T * 3.2 + k / 6 * TAU; lance(P.x + Math.cos(an) * 112, P.y + Math.sin(an) * 112, an + Math.PI / 2, 84, pal, env); }   // six orbiting blood blades
+    for (let k = 0; k < 2; k++) fx.p(P.x + rnd(-440, 440), 330, P.y + rnd(-320, 320), rnd(-15, 15), -300, rnd(-15, 15), 1.1, 7, pal.core, 2, .3, -220, env);   // blood rain
+    for (let i = Q.sw.length - 1; i >= 0; i--) { const w = Q.sw[i]; if (play) w.t += dt; const k = Math.min(1, w.t / .18); crescent(P.x, P.y, w.a, 360 * (.6 + .4 * k), 1.7, k, pal, 36, 1 - Math.max(0, (w.t - .18) / .22)); if (w.t >= .4) Q.sw.splice(i, 1); }
+    for (let i = Q.ex.length - 1; i >= 0; i--) { const x = Q.ex[i]; if (play) x.t += dt;
+      if (x.t < .4) { fx.gnd(x.x, x.y, 70 - 30 * (x.t / .4), pal.core, .9, 1, x.t, 0, 0, 1.3); fx.gnd(x.x, x.y, 50, [0, 0, 0], .5, 3, x.t, x.s, 0, .7); }
+      else { if (play && !x.done) { x.done = true; for (const e of E) { if (e.dead) continue; if ((e.x - x.x) ** 2 + (e.y - x.y) ** 2 < (95 + e.r) ** 2) hit(e, bd() * 7, x.x, x.y, 260, true); } NV.push({ x: x.x, y: x.y, R: 120, t: 0, dur: .45, s: 1 }); addShock(x.x, x.y, 8, 380, .7, .4); gush(x.x, x.y, pal, 18, 320); V.shake = Math.max(V.shake, .3); heal(P.mhp * .006); }
+        spikes(x.x, x.y, 70, 8, Math.min(1, (x.t - .4) / .18), pal, x.s, 190, false, 1 - Math.max(0, (x.t - .55) / .5)); }
+      if (x.t >= 1.1) Q.ex.splice(i, 1); }
+    if (G.qn <= 0) { G.qn = 0; Q.sw.length = Q.ex.length = 0; if (play) queenNova(640, 14); }   // the reign ends in a collapse
+  }
   if (C.on) {
     if (!G.aim) G.aim = { x: P.x, y: P.y };
     let aim = G.tgt || G.aim;
@@ -2925,6 +3052,414 @@ function tickShrine(dt        ) {
 return { SHRINE, SHSTAGES, SHR, resetShrine, keepShrine, takeShrine, evolveShrine, shrineSlots, shAbsorb, startShrineUlt, tickShrine };
 })();
 
+// ---- mia ----
+__m.mia = (() => {
+const { fuseCast: infuse } = __m.fuse;
+const { techFx } = __m.tfx;
+// Mia, the Cosmic Enchantress — dark cosmic magic: gravity orbs, black holes, constellations, eclipses. Crimson + black with gold star accents.
+// Every numbered ability is cast with its key (1-9). LMB = 1, RMB = 2. (Built in stages: this file holds the techniques implemented so far.)
+const { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } = __m.core;
+const { addShock } = __m.scene;
+const { snd } = __m.audio;
+const { hold } = __m.holds;
+const { PAL, ringBurst, gush, sigil, pop, lens, lensPulse, shellFx, runeRing, constellation, accretion } = __m.vfx;
+
+let AP      = { x: 0, y: 0 };
+const pal = PAL.mia;
+const MIA = { id: 'mia', n: 'Mia, the Cosmic Enchantress', c: 0xd01a4a,
+  d: 'Dark cosmic magic. TAP: a Void Orb that drags enemies in. HOLD: telekinesis, five orbs circle your cursor and shred what they catch. RMB: Black Hole Manifestation. Every level unlocks the next technique.' };
+const MSTAGES = [ // index = slot-1
+  { n: 'Void Orb', s: 'Orb', d: '[1] LMB. Hurl a dark orb that drags nearby enemies toward it and collapses into a blast. Hold LMB for telekinesis: five orbs circle your cursor on gold threads and grind what they catch.' },
+  { n: 'Black Hole Manifestation', s: 'Hole', d: '[2] RMB. A black hole opens at your cursor, bends the screen, pulls every enemy in on gold threads, then collapses. Hold RMB for a bigger one.' },
+  { n: 'Constellation Lance', s: 'Lance', d: 'Seven stars light up along your aim, join into a gold thread, and a piercing beam strikes along the whole line.' },
+  { n: 'Void Illusions', s: 'Mirage', d: 'Three shadow copies of you rush different enemies with gold eyes and explode in dark novas.' },
+  { n: 'Dimensional Step', s: 'Step', d: 'Tear through space to your cursor (SHIFT too), leaving a trail of stars. Both ends blast. Unlocked from the start.' },
+  { n: 'Energy Absorption', s: 'Ward', d: 'Six dark orbs form a ward on a hexagram for 6s, absorbing damage; what it absorbed is released as a nova. Press E. Unlocked from the start.' },
+  { n: 'Void Dragon', s: 'Dragon', d: 'A dragon of black ribbons and gold spines sweeps along your aim, tearing through enemies and breathing dark fire.' },
+  { n: 'Shadow Phoenix', s: 'Phoenix', d: 'A phoenix of black feathers rises, dives onto your cursor in a huge blast, and heals you as it soars away.' },
+  { n: 'Star Devourer', s: 'Devourer', d: 'A giant maw opens at your cursor, drags enemies in, chomps three times and swallows the rest.' },
+];
+const KCD = [0, .55, .6, 4, 7, 3, 10, 8, 12, 15];
+const FREE = [5, 6];   // dash and block are unlocked from the start
+const MI      = { on: false, st: 0, mast: 0, cd: 0, sp: 0, k: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], mx: [0, .55, .6, 4, 7, 3, 10, 8, 12, 15], ult: 0, sh: 0, shT: 0, abs: 0 };
+const OR        = [], BH        = [], NV        = [], UL        = [], MT        = [], CL        = [], CLN        = [], DR        = [], PH        = [], DV        = [], FD        = [];
+
+function soft() { MI.cd = MI.sp = MI.ult = MI.sh = MI.shT = MI.abs = 0; for (let i = 0; i < 10; i++) MI.k[i] = 0; OR.length = BH.length = NV.length = UL.length = MT.length = CL.length = CLN.length = DR.length = PH.length = DV.length = FD.length = 0; }
+function resetMia() { MI.on = false; MI.st = 0; MI.mast = 0; soft(); }
+function keepMia() { if (MI.on) soft(); }
+function takeMia() { MI.on = true; MI.st = 2; soft(); while (FREE.includes(MI.st + 1)) MI.st++; G.blockSlot = 6; }
+function evolveMia() { if (MI.st < MSTAGES.length) { MI.st++; while (FREE.includes(MI.st + 1)) MI.st++; } else MI.mast++; }
+
+const cdm = () => cdMul() * Math.pow(.96, MI.mast);
+const md = () => (22 + 3.7 * P.lv) * (1 + .15 * MI.mast);
+const miaSlots = () => MSTAGES.map((s, i) => ({ k: String(i + 1), n: s.s, cd: Math.max(0, i === 0 ? MI.cd : i === 1 ? MI.sp : MI.k[i + 1]), max: i === 0 ? .55 : i === 1 ? .6 : MI.mx[i + 1] || 1, on: MI.st >= i + 1 || FREE.includes(i + 1) }));
+const rdy = (n        ) => (MI.st >= n || FREE.includes(n)) && MI.k[n] <= 0;
+const use = (n        ) => { infuse(n); techFx('mia', n, AP); MI.mx[n] = KCD[n] * cdm(); MI.k[n] = MI.mx[n]; };
+const heal = (pct        ) => { P.hp = Math.min(P.mhp, P.hp + P.mhp * pct); };
+function segDist(px        , py        , x        , y        , a        , h        ) { const c = Math.cos(a), s = Math.sin(a), ex = px - x, ey = py - y, al = Math.max(-h, Math.min(h, ex * c + ey * s)); return Math.hypot(ex - c * al, ey - s * al); }
+/** Energy Absorption ward: soaks damage, then releases it as a nova */
+function mAbsorb(dmg        ) {
+  if (!MI.on || MI.shT <= 0 || MI.sh <= 0 || dmg <= 0) return dmg;
+  const a = Math.min(MI.sh, dmg); MI.sh -= a; MI.abs += a; pop(P.x, P.y, 64, pal, .22);
+  if (MI.sh <= 0) { MI.shT = 0; wardBurst(); }
+  return dmg - a;
+}
+function wardBurst() { const d = md() * 2 + MI.abs * 1.5; MI.abs = 0; MI.sh = 0; blast(P.x, P.y, 200, d, true); lensPulse(P.x, P.y, 320, .9, .6, true); }
+function step() {
+  use(5); const q = aimPt(470), x0 = P.x, y0 = P.y, a = Math.atan2(q.y - y0, q.x - x0), L = Math.hypot(q.x - x0, q.y - y0);
+  for (const e of E) { if (!e.dead && (e.x - x0) ** 2 + (e.y - y0) ** 2 < 140 ** 2) hit(e, md() * 2, x0, y0, 160); }
+  const pts           = []; for (let j = 0; j <= 7; j++) { const u = j / 7; pts.push(x0 + Math.cos(a) * L * u + rnd(-14, 14) * Math.sin(u * 3.14), 24 + Math.sin(u * 3.14) * 34, y0 + Math.sin(a) * L * u + rnd(-14, 14) * Math.sin(u * 3.14)); }
+  FD.push({ pts, t: 0, dur: .8 }); NV.push({ x: x0, y: y0, R: 95, t: 0, dur: .45, s: 2 }); lensPulse(x0, y0, 200, .9, .5, true);
+  P.x = q.x; P.y = q.y; P.vx = P.vy = 0; P.inv = Math.max(P.inv, .45);
+  for (const e of E) { if (!e.dead && (e.x - q.x) ** 2 + (e.y - q.y) ** 2 < 150 ** 2) hit(e, md() * 3, q.x, q.y, 260); }
+  blast(q.x, q.y, 125, 0); lensPulse(q.x, q.y, 240, 1, .5, true); snd.whoosh();
+}
+/** a phoenix of black feathers with gold-tipped wings: wings flap, tail streams, eyes glow */
+function phoenix(x        , y        , h        , hd        , env        , T        ) {
+  const fx = ctx.fx, fc = Math.cos(hd), fs = Math.sin(hd), pc = -fs, ps = fc, flap = Math.sin(T * 13);
+  const body = [x + fc * 46, h + 6, y + fs * 46, x + fc * 18, h + 10, y + fs * 18, x - fc * 10, h + 6, y - fs * 10, x - fc * 38, h, y - fs * 38];
+  fx.rib(body, 26, 6, pal.mid, .45 * env, 0, 0); fx.rib(body, 18, 4, [0, 0, 0], .96 * env, 4, .5); fx.rib(body, 4, 1.4, pal.hot, env, 0, 0);
+  for (let sd = -1; sd <= 1; sd += 2) for (let i = 0; i < 8; i++) { const th = -.35 + i * .16, len = 110 + i * 15, pts           = [];
+    for (let j = 0; j <= 8; j++) { const q = j / 8, dx = pc * sd * Math.cos(th) - fc * Math.sin(th), dz = ps * sd * Math.cos(th) - fs * Math.sin(th); pts.push(x + fc * 14 + dx * len * q, h + 12 + Math.sin(q * 2.2) * 32 + flap * 30 * q * q, y + fs * 14 + dz * len * q); }
+    fx.rib(pts, 16, 2, [0, 0, 0], .95 * env, 4, 0); fx.rib(pts, 7, 1.2, pal.core, .8 * env, 0, 0); fx.rib(pts, 3, .8, pal.hot, (.25 + i * .1) * env, 0, 0); }
+  for (let t2 = -2; t2 <= 2; t2++) { const pts           = []; for (let j = 0; j <= 7; j++) { const q = j / 7, sw = Math.sin(T * 5 + j * .6 + t2) * 16 * q; pts.push(x - fc * (30 + 150 * q) + pc * (t2 * 22 * q + sw), h - 4 + q * 8, y - fs * (30 + 150 * q) + ps * (t2 * 22 * q + sw)); }
+    fx.rib(pts, 9, 1, [0, 0, 0], .9 * env, 4, 0); fx.rib(pts, 3.5, .6, pal.hot, .7 * env, 0, 0); }
+  fx.p(x + fc * 52 + pc * 6, h + 12, y + fs * 52 + ps * 6, 0, 0, 0, .1, 14, pal.hot, 4, 0, 0, env); fx.p(x + fc * 52 - pc * 6, h + 12, y + fs * 52 - ps * 6, 0, 0, 0, .1, 14, pal.hot, 4, 0, 0, env);
+  fx.p(x, h + 8, y, 0, 0, 0, .1, 120, pal.core, 0, 0, 0, .35 * env); if (Math.random() < .8) fx.p(x - fc * 40 + rnd(-30, 30), h + rnd(-6, 20), y - fs * 40 + rnd(-30, 30), -fc * 60, rnd(10, 50), -fs * 60, .8, 7, pal.hot, 2, 1.4, 0, env);
+}
+
+function hit(e     , d        , ox        , oy        , kb        ) { if (!e.dead) hurt(e, d, ox, oy, kb); }
+function aimPt(max        ) { let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > max) { tx = P.x + dx / l * max; ty = P.y + dy / l * max; } return { x: tx, y: ty }; }
+function blast(x        , y        , R        , d        , big = false) {
+  for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 260); }
+  NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .3); gush(x, y, pal, big ? 36 : 16, big ? 400 : 270); snd.boom();
+}
+/** Beyond All (stage-1 version): an eclipse opens above you and dark meteors rain on the enemies for 10s, then everything collapses. */
+function startMiaUlt() { UL.push({ t: 0, dur: 10, mt: .4, dr: 1.2, ph: false }); MI.ult = 10; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
+
+function tickMia(dt        ) {
+  const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001; const pr = (n        ) => (G.cast            ).includes(n);
+  if (!G.aim) G.aim = { x: P.x, y: P.y };
+  const aim = G.tgt || G.aim; const ang = Math.atan2(aim.y - P.y, aim.x - P.x); AP = aim; const c = Math.cos(ang), s = Math.sin(ang);
+  if (MI.on && G.mouse && play) fx.gnd(G.aim.x, G.aim.y, 16, pal.mid, .9, 4, 0, 1, T * 1.5, 1.4);
+  if (play && MI.on) {
+    MI.cd -= dt; MI.sp -= dt;
+    if ((G.fire1 || pr(1) || G.auto) && MI.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 640)) { MI.cd = .55 * cdm(); infuse(1); techFx('mia', 1, AP); const m = cm1(); OR.push({ x: P.x + c * 30, y: P.y + s * 30, vx: c * 640, vy: s * 640, a: ang, life: .95, t: 0, d: md() * 1.5 * m, R: 26 * sz(m), hit: new Set        (), seed: Math.random() * 9, tr: []             }); snd.zap(); } }
+    hold('mia', dt, pal, ang, md(), AP);
+    if ((G.spReq || pr(2)) && MI.sp <= 0) { MI.sp = .6 * cdm(); infuse(2); const m = cm2(), q = aimPt(520); BH.push({ x: q.x, y: q.y, t: 0, dur: 2.6 + .5 * m, R: 165 * sz(m), tk: 0, m, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 260, .6, .8); snd.boom(); }
+    { const m = Math.max(MI.cd, MI.sp); MI.cd = MI.sp = m; }
+    for (let i = 3; i < 10; i++) MI.k[i] -= dt; if (MI.shT > 0) { MI.shT -= dt; if (MI.shT <= 0 && MI.abs > 0) wardBurst(); }
+    if (pr(3) && rdy(3)) { use(3); CL.push({ x: P.x, y: P.y, a: ang, t: 0, L: 640, done: false }); snd.zap(); }
+    if (pr(4) && rdy(4)) { use(4); const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 620 ** 2).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 3);
+      for (let k = 0; k < 3; k++) { const an = ang + (k - 1) * 1.2, e = tg.length ? tg[k % tg.length] : null; CLN.push({ x0: P.x + Math.cos(an) * 70, y0: P.y + Math.sin(an) * 70, e, fx_: P.x + c * 360 + Math.cos(an) * 60, fy_: P.y + s * 360 + Math.sin(an) * 60, t: 0, done: false }); } snd.whoosh(); }
+    if ((pr(5) || G.dashReq) && rdy(5)) step();
+    if (pr(6) && rdy(6)) { use(6); MI.sh = 55 + 8 * P.lv; MI.shT = 6; MI.abs = 0; snd.boom(); }
+    if (pr(7) && rdy(7)) { use(7); DR.push({ x0: P.x, y0: P.y, a: ang, t: 0, dur: .95, L: 760, hit: new Set        (), seed: Math.random() * 9, end: false }); snd.whoosh(); }
+    if (pr(8) && rdy(8)) { use(8); const q = aimPt(480); PH.push({ sx: P.x, sy: P.y, tx: q.x, ty: q.y, t: 0, done: false, hd: Math.atan2(q.y - P.y, q.x - P.x) }); snd.boom(); }
+    if (pr(9) && rdy(9)) { use(9); const q = aimPt(460); DV.push({ x: q.x, y: q.y, t: 0, dur: 2.9, R: 170, ch: 0, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 300, .8, .8); snd.boom(); }
+  }
+  // ---- Void Orb: a black sphere in a slanted gold-red ring; drags small enemies in, trails stardust, implodes into a blast ----
+  for (let i = OR.length - 1; i >= 0; i--) { const o = OR[i]; const dx = Math.cos(o.a), dy = Math.sin(o.a);
+    if (play) { o.x += o.vx * dt; o.y += o.vy * dt; o.t += dt; o.life -= dt; o.vx *= 1 - .35 * dt; o.vy *= 1 - .35 * dt; o.tr.push(o.x, o.y); if (o.tr.length > 24) o.tr.splice(0, 2);
+      for (const e of E) { if (e.dead) continue; const ex = o.x - e.x, ey = o.y - e.y, d2 = ex * ex + ey * ey; if (d2 < (170 + o.R) ** 2 && e.type < 4) { const d = Math.sqrt(d2) || 1; e.x += ex / d * 230 * dt; e.y += ey / d * 230 * dt; }
+        if (!o.hit.has(e.id) && d2 < (o.R + e.r + 8) ** 2) { o.hit.add(e.id); hit(e, o.d, o.x - o.vx * dt, o.y - o.vy * dt, 60); pop(e.x, e.y, 30, pal, .22); snd.hit(); } } }
+    const g = Math.min(1, o.t / .12), R = o.R * g, k = Math.min(1, o.life * 4);
+    if (o.tr.length >= 6) { const tp           = []; for (let j = 0; j < o.tr.length; j += 2) tp.push(o.tr[j], 22, o.tr[j + 1]); fx.rib(tp, 2, R * 1.2, pal.mid, .5 * k, 0, 0); fx.rib(tp, 1, R * .7, [0, 0, 0], .85 * k, 4, 0); }
+    fx.gnd(o.x, o.y, R * 2.1, pal.mid, .3 * k, 0, 0, 0, 0, .8); fx.gnd(o.x, o.y, R, [0, 0, 0], .98 * k, 3, 0, o.seed, 0, 24);
+    for (let h = 0; h < 2; h++) { const ring           = []; for (let j = 0; j <= 20; j++) { const an = (h * 20 + j) / 40 * TAU + T * 5; ring.push(o.x + Math.cos(an) * R * 1.6, 24 + Math.sin(an) * R * .3, o.y + Math.sin(an) * R * 1.6 * .6); } fx.rib(ring, 7, 7, pal.hot, (h ? .35 : 1) * k, 0, .6); fx.rib(ring, 15, 15, pal.core, (h ? .15 : .5) * k, 0, .6); }
+    for (let q = 0; q < 3; q++) { const an = T * 3 + q * 2.094; fx.p(o.x + Math.cos(an) * R * 2.1, 26, o.y + Math.sin(an) * R * 2.1 * .65, 0, 0, 0, .1, 14, pal.hot, 4, 0, 0, k); }
+    lens(o.x, o.y, R * 3.2, .4 * k); if (Math.random() < .9) fx.p(o.x - dx * 14 + rnd(-14, 14), 22, o.y - dy * 14 + rnd(-14, 14), -o.vx * .1 + rnd(-40, 40), rnd(10, 60), -o.vy * .1 + rnd(-40, 40), .5, 6, pal.hot, 0, 1.5, 0, k);
+    if (o.life <= 0) { blast(o.x, o.y, 105, md() * 1.1); OR.splice(i, 1); } }
+  // ---- Black Hole Manifestation: stars converge into a constellation, the hole opens, enemies are dragged in on gold threads, then it collapses ----
+  for (let i = BH.length - 1; i >= 0; i--) { const b = BH[i]; if (play) b.t += dt; const g = Math.min(1, b.t / .55), al = Math.min(1, b.t * 4, (b.dur - b.t) * 3 + .3);
+    if (b.t < .7) { const pts           = []; for (let q = 0; q < 7; q++) { const an = q / 7 * TAU + T * .8, rr = b.R * (2.4 - 1.3 * Math.min(1, b.t / .5)); pts.push(b.x + Math.cos(an) * rr, 20, b.y + Math.sin(an) * rr * .8); } constellation(pts, pal, 1 - b.t / .9, T, true); }
+    accretion(b.x, b.y, b.R * g, pal, al, T);
+    if (play) { b.tk -= dt; const tick = b.tk <= 0; if (tick) b.tk = .3; let n = 0;
+      for (const e of E) { if (e.dead) continue; const dx = b.x - e.x, dy = b.y - e.y, d2 = dx * dx + dy * dy; if (d2 > (b.R * 1.9 + e.r) ** 2) continue; const d = Math.sqrt(d2) || 1;
+        const pull = (e.type >= 4 ? 70 : 300) * (1 - .35 * d / (b.R * 1.9)); e.x += dx / d * pull * dt; e.y += dy / d * pull * dt; if (tick && d < b.R + e.r) hit(e, md() * .55, b.x, b.y, 0);
+        if (n++ < 9 && g > .6) { const th = [b.x, 18, b.y, (b.x + e.x) / 2 + Math.sin(T * 4 + n) * 10, 24, (b.y + e.y) / 2 + Math.cos(T * 4 + n) * 10, e.x, 18, e.y]; fx.rib(th, 6, 6, pal.mid, .3 * al, 0, 0); fx.rib(th, 1.8, 1.8, pal.hot, .75 * al, 0, 0); fx.p(e.x, 20, e.y, 0, 0, 0, .1, 22, pal.hot, 4, 0, 0, al); } }
+      if (b.t >= b.dur) { blast(b.x, b.y, b.R * 1.3, md() * 5 * b.m, true); lensPulse(b.x, b.y, b.R * 2.4, 1, .6, true); for (let q = 0; q < 20; q++) { const an = Math.random() * TAU, sp = 200 + Math.random() * 360; fx.p(b.x, 14, b.y, Math.cos(an) * sp, 20 + Math.random() * 80, Math.sin(an) * sp, .6, 8, pal.hot, 2, 1.8, 0, 1); } BH.splice(i, 1); } } }
+  // ---- fading constellations (Dimensional Step trail) ----
+  for (let i = FD.length - 1; i >= 0; i--) { const f = FD[i]; if (play) f.t += dt; const al = 1 - f.t / f.dur; if (al <= 0) { FD.splice(i, 1); continue; } constellation(f.pts, pal, al, T, false); }
+  // ---- Constellation Lance: seven stars light up one by one, threads join them, then a beam strikes through the whole line ----
+  for (let i = CL.length - 1; i >= 0; i--) { const l = CL[i]; if (play) l.t += dt; const cs = Math.cos(l.a), sn = Math.sin(l.a), show = Math.min(7, Math.floor(l.t / .045) + 1), pts           = [];
+    for (let k = 0; k < show; k++) { const u = (k + 1) / 7 * l.L, w = Math.sin(k * 2.1) * 26; pts.push(l.x + cs * u - sn * w, 26 + Math.sin(k * 1.3) * 10, l.y + sn * u + cs * w); }
+    if (l.t < 1.05) constellation(pts, pal, l.t < .9 ? 1 : (1.05 - l.t) / .15, T, false);
+    if (play && !l.done && l.t >= .42) { l.done = true; for (const e of E) { if (!e.dead && segDist(e.x, e.y, l.x + cs * l.L / 2, l.y + sn * l.L / 2, l.a, l.L / 2) < e.r + 34) hit(e, md() * 3.6, l.x, l.y, 150); }
+      for (let k = 0; k < pts.length; k += 3) { gush(pts[k], pts[k + 2], pal, 6, 220); } addShock(l.x + cs * l.L * .5, l.y + sn * l.L * .5, 10, 520, .8, .4); V.shake = Math.max(V.shake, .4); snd.boom(); }
+    if (l.t >= .42 && l.t < .9) { const k = 1 - (l.t - .42) / .48, bm = [l.x, 24, l.y, l.x + cs * l.L, 24, l.y + sn * l.L]; fx.rib(bm, 70 * k, 70 * k, pal.mid, .45 * k, 0, 0); fx.rib(bm, 22 * k, 22 * k, pal.core, .9 * k, 6, 0); fx.rib(bm, 6 * k, 6 * k, pal.hot, k, 0, 0); for (let q = 0; q < 3; q++) { const u = Math.random() * l.L; fx.p(l.x + cs * u, 24, l.y + sn * u, rnd(-90, 90), rnd(20, 120), rnd(-90, 90), .5, 8, pal.hot, 2, 1.6, 0, k); } }
+    if (l.t >= 1.05) CL.splice(i, 1); }
+  // ---- Void Illusions: three shadow copies with gold eyes dash at enemies and detonate ----
+  for (let i = CLN.length - 1; i >= 0; i--) { const n = CLN[i]; if (play) n.t += dt; const u = Math.min(1, n.t / .6), ez = 1 - Math.pow(1 - u, 3), tx = n.e && !n.e.dead ? n.e.x : n.fx_, ty = n.e && !n.e.dead ? n.e.y : n.fy_;
+    for (let gh = 0; gh < 4; gh++) { const uu = Math.max(0, ez - gh * .07), gx = n.x0 + (tx - n.x0) * uu, gy = n.y0 + (ty - n.y0) * uu, al = 1 - gh * .25;
+      fx.gnd(gx, gy, 24, [0, 0, 0], .8 * al, 3, 0, gh, 0, 2); fx.rib([gx, 2, gy, gx, 66, gy], 28, 8, [0, 0, 0], .95 * al, 4, .6); fx.rib([gx, 2, gy, gx, 66, gy], 36, 12, pal.mid, .3 * al, 0, .6);
+      if (gh === 0) { fx.p(gx - 6, 52, gy, 0, 0, 0, .1, 14, pal.hot, 4, 0, 0, 1); fx.p(gx + 6, 52, gy, 0, 0, 0, .1, 14, pal.hot, 4, 0, 0, 1); fx.p(gx, 40, gy, rnd(-20, 20), rnd(20, 60), rnd(-20, 20), .4, 6, pal.hot, 2, 1.6, 0, 1); } }
+    if (play && !n.done && n.t >= .6) { n.done = true; blast(tx, ty, 105, md() * 2.4); CLN.splice(i, 1); } }
+  // ---- Void Dragon: ribbon body with gold spines sweeps along a wave, jaws blazing dark fire ----
+  for (let i = DR.length - 1; i >= 0; i--) { const d = DR[i]; if (play) d.t += dt; const cs = Math.cos(d.a), sn = Math.sin(d.a), px = -sn, py = cs, uh = Math.min(1, d.t / d.dur), al = 1 - Math.max(0, (d.t - d.dur) / .45);
+    const at = (u        ) => { const w = Math.sin(u * 9 + d.seed) * 88 * Math.sin(Math.min(1, u * 3) * 1.57); return [d.x0 + cs * d.L * u + px * w, 46 + Math.sin(u * 7) * 26, d.y0 + sn * d.L * u + py * w]; };
+    const pts           = [], sp             = []; for (let j = 0; j < 30; j++) { const u = uh - j * .026; if (u < 0) break; const q = at(u); pts.push(q[0], q[1], q[2]); sp.push(q); }
+    if (pts.length >= 6) { fx.rib(pts, 74, 8, pal.mid, .42 * al, 0, 0); fx.rib(pts, 52, 6, [0, 0, 0], .97 * al, 4, 0); fx.rib(pts, 9, 1.4, pal.core, .85 * al, 0, 0); fx.rib(pts, 3, .8, pal.hot, .9 * al, 0, 0);
+      for (let j = 1; j < sp.length; j += 2) { const q = sp[j], sc = (1 - j / sp.length) * 38 + 8; fx.rib([q[0], q[1] + 8, q[2], q[0], q[1] + 8 + sc, q[2]], 7, 1, pal.hot, .7 * al, 0, 0); } }
+    if (sp.length) { const h = sp[0], hx = h[0], hz = h[2], hv = sp[1] || h, ha = Math.atan2(hz - hv[2], hx - hv[0]), hc = Math.cos(ha), hs = Math.sin(ha);
+      fx.rib([hx - hc * 26 - hs * 16, h[1] + 20, hz - hs * 26 + hc * 16, hx - hc * 70 - hs * 40, h[1] + 62, hz - hs * 70 + hc * 40], 12, 1, pal.hot, .9 * al, 0, 0); fx.rib([hx - hc * 26 + hs * 16, h[1] + 20, hz - hs * 26 - hc * 16, hx - hc * 70 + hs * 40, h[1] + 62, hz - hs * 70 - hc * 40], 12, 1, pal.hot, .9 * al, 0, 0);
+      fx.p(hx + hc * 30 - hs * 9, h[1] + 12, hz + hs * 30 + hc * 9, 0, 0, 0, .1, 16, [3, 2.4, 1.2], 4, 0, 0, al); fx.p(hx + hc * 30 + hs * 9, h[1] + 12, hz + hs * 30 - hc * 9, 0, 0, 0, .1, 16, [3, 2.4, 1.2], 4, 0, 0, al);
+      fx.p(hx + hc * 40, h[1] + 4, hz + hs * 40, 0, 0, 0, .1, 90, pal.core, 0, 0, 0, .6 * al); fx.p(hx + hc * 40, h[1] + 4, hz + hs * 40, 0, 0, 0, .1, 36, pal.hot, 0, 0, 0, al);
+      for (let q = 0; q < 4; q++) fx.p(hx + hc * 44, h[1] + 4, hz + hs * 44, hc * 620 + rnd(-110, 110), rnd(-50, 80), hs * 620 + rnd(-110, 110), .38, 20, q % 2 ? pal.core : pal.hot, 0, 1.5, 0, .85 * al);
+      if (play && d.t < d.dur + .1) { for (const e of E) { if (e.dead || d.hit.has(e.id)) continue; let near = (e.x - hx) ** 2 + (e.y - hz) ** 2 < (80 + e.r) ** 2; for (let j = 2; !near && j < sp.length; j += 3) near = (e.x - sp[j][0]) ** 2 + (e.y - sp[j][2]) ** 2 < (58 + e.r) ** 2;
+          if (near) { d.hit.add(e.id); hit(e, md() * 3.4, hx - hc * 40, hz - hs * 40, 220); gush(e.x, e.y, pal, 5, 200); } } }
+      if (play && !d.end && uh >= 1) { d.end = true; blast(hx, hz, 150, md() * 2.5); } }
+    if (d.t >= d.dur + .45) DR.splice(i, 1); }
+  // ---- Shadow Phoenix: rises, folds its wings into a dive, detonates, then soars off scattering embers ----
+  for (let i = PH.length - 1; i >= 0; i--) { const p = PH[i]; if (play) p.t += dt; let x        , y        , h        , env        ;
+    if (p.t < .6) { const k = p.t / .6; x = p.sx; y = p.sy; h = 30 + 200 * k; env = k; }
+    else if (p.t < .92) { const k = (p.t - .6) / .32, e2 = k * k; x = p.sx + (p.tx - p.sx) * e2; y = p.sy + (p.ty - p.sy) * e2; h = 230 - 205 * e2; env = 1; fx.rib([x, h + 40, y, p.sx + (p.tx - p.sx) * Math.max(0, e2 - .25), 230 - 205 * Math.max(0, e2 - .25) + 40, p.sy + (p.ty - p.sy) * Math.max(0, e2 - .25)], 40, 4, pal.core, .6, 0, 0); }
+    else { const k = Math.min(1, (p.t - .92) / .7); x = p.tx; y = p.ty; h = 25 + 190 * k; env = 1 - k;
+      if (play && !p.done) { p.done = true; blast(p.tx, p.ty, 195, md() * 6, true); heal(.08); lensPulse(p.tx, p.ty, 340, 1, .6, true); for (let q = 0; q < 26; q++) { const an = Math.random() * TAU, sp = 160 + Math.random() * 320; fx.p(p.tx, 16, p.ty, Math.cos(an) * sp, 60 + Math.random() * 160, Math.sin(an) * sp, 1.1, 9, pal.hot, 2, 1.2, -160, 1); } } }
+    if (env > .02) phoenix(x, y, h, p.hd, env, T);
+    if (p.t >= 1.62) PH.splice(i, 1); }
+  // ---- Star Devourer: a maw of fangs and starlight opens, pulls enemies in, chomps three times and swallows the rest ----
+  for (let i = DV.length - 1; i >= 0; i--) { const v = DV[i]; if (play) v.t += dt; const g = Math.min(1, v.t / .5), al = Math.min(1, v.t * 4, (v.dur - v.t) * 4 + .2), R = v.R * g;
+    const cyc = [1.0, 1.65, 2.3], since = (t0        ) => v.t - t0, snap = cyc.reduce((m, t0) => { const d0 = since(t0); return d0 >= 0 && d0 < .25 ? Math.max(m, 1 - Math.abs(d0 - .08) / .17) : m; }, 0), open = Math.max(0, .7 - snap * .75);
+    fx.gnd(v.x, v.y, R * 1.7, pal.mid, .3 * al, 0, 0, 0, 0, .7); fx.gnd(v.x, v.y, R * 1.05, [0, 0, 0], .98 * al, 3, 0, v.seed, 0, 1.2); fx.gnd(v.x, v.y, R * 1.08, pal.core, .8 * al, 1, .2, 0, 0, 1.3); lens(v.x, v.y, R * 1.8, .5 * al);
+    for (let k = 0; k < 18; k++) { const an = k / 18 * TAU + v.seed, c1 = Math.cos(an), s1 = Math.sin(an), tip = R * (.18 + .7 * open), fang = [v.x + c1 * R * 1.05, 10, v.y + s1 * R * 1.05, v.x + c1 * tip, 14, v.y + s1 * tip];
+      fx.rib(fang, 30, 3, [0, 0, 0], .97 * al, 4, 0); fx.rib(fang, 14, 1.5, [2.4, 1.9, 1.2], .85 * al, 0, 0); }
+    for (let q = 0; q < 3; q++) { const an = Math.random() * TAU, rr = Math.random() * R * .9; fx.p(v.x + Math.cos(an) * rr, 14, v.y + Math.sin(an) * rr, -Math.sin(an) * 140, 30, Math.cos(an) * 140, .5, 12, pal.hot, 4, 1.2, 0, al); }
+    if (play) { for (const e of E) { if (e.dead) continue; const dx = v.x - e.x, dy = v.y - e.y, d2 = dx * dx + dy * dy; if (d2 < (R * 2.3 + e.r) ** 2 && e.type < 4) { const d = Math.sqrt(d2) || 1; e.x += dx / d * 340 * dt; e.y += dy / d * 340 * dt; } }
+      if (v.ch < 3 && v.t >= cyc[v.ch]) { v.ch++; const big = v.ch === 3; for (const e of E) { if (!e.dead && (e.x - v.x) ** 2 + (e.y - v.y) ** 2 < (v.R * 1.1 + e.r) ** 2) hit(e, md() * (big ? 6 : 3.2), v.x, v.y, 120); }
+        addShock(v.x, v.y, 10, 520, big ? 1 : .6, .4); V.shake = Math.max(V.shake, big ? .7 : .4); gush(v.x, v.y, pal, big ? 40 : 18, big ? 420 : 280); snd.boom(); if (big) { heal(.04); lensPulse(v.x, v.y, 380, 1, .6, true); } }
+      if (v.t >= v.dur) DV.splice(i, 1); } }
+  // ---- Energy Absorption ward: six orbs on a hexagram ----
+  if (MI.shT > 0 && MI.sh > 0) { const al = Math.min(1, MI.shT * 2), f = MI.sh / (55 + 8 * P.lv), hx           = [];
+    for (let k = 0; k < 6; k++) { const an = T * 2 + k / 6 * TAU, px = P.x + Math.cos(an) * 62, pz = P.y + Math.sin(an) * 62; fx.gnd(px, pz, 14, [0, 0, 0], .98, 3, 0, k, 0, 24); fx.gnd(px, pz, 24, pal.core, .7 * al, 1, .3, 0, 0, 1.3); hx.push(px, 24, pz); }
+    constellation([hx[0], hx[1], hx[2], hx[6], hx[7], hx[8], hx[12], hx[13], hx[14], hx[3], hx[4], hx[5], hx[9], hx[10], hx[11], hx[15], hx[16], hx[17]], pal, al * (.4 + .6 * f), T, true);
+    fx.gnd(P.x, P.y, 84, pal.mid, .3 * al * f, 0, 0, 0, 0, .8); }
+  // ---- Beyond All (ultimate): eclipse above, a corona, falling dark meteors ----
+  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; MI.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 2.5, (u.dur - u.t) * 2);
+    fx.gnd(P.x, P.y, 80, [0, 0, 0], .95 * env, 3, 0, 4, 0, 150); const cr           = []; for (let j = 0; j <= 40; j++) { const an = j / 40 * TAU + T * .8; cr.push(P.x + Math.cos(an) * 86, 150 + Math.sin(an) * 12, P.y + Math.sin(an) * 86 * .6); } fx.rib(cr, 14, 14, pal.core, .8 * env, 8, 0); fx.rib(cr, 4, 4, pal.hot, env, 0, 0); fx.rib(cr, 36, 36, pal.mid, .35 * env, 0, 0);
+    fx.gnd(P.x, P.y, 210, pal.mid, .3 * env, 0, 0, 0, 0, .8); sigil(P.x, P.y, 190, pal, .5 * env, 9, T * .4); runeRing(P.x, P.y, 160, .4 * env, pal, T, 10, 6); lens(P.x, P.y, 300, .3 * env, true);
+    if (play) { u.dr -= dt; if (u.dr <= 0 && u.t < u.dur - 1.2) { u.dr = 2.6; const tg = nearest(P.x, P.y, 700), a0 = tg ? Math.atan2(tg.y - P.y, tg.x - P.x) : Math.random() * TAU; DR.push({ x0: P.x, y0: P.y, a: a0, t: 0, dur: .95, L: 820, hit: new Set        (), seed: Math.random() * 9, end: false }); }
+      if (!u.ph && u.t > 5) { u.ph = true; const tg = nearest(P.x, P.y, 700) || { x: P.x + 200, y: P.y }; PH.push({ sx: P.x, sy: P.y, tx: tg.x, ty: tg.y, t: 0, done: false, hd: Math.atan2(tg.y - P.y, tg.x - P.x) }); }
+      u.mt -= dt; if (u.mt <= 0 && u.t < u.dur - .6) { u.mt = .2; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 650 * 650); const e = tg.length ? tg[(Math.random() * tg.length) | 0] : null; MT.push({ x: e ? e.x : P.x + rnd(-300, 300), y: e ? e.y : P.y + rnd(-300, 300), t: 0, done: false }); }
+      P.hp = Math.min(P.mhp, P.hp + P.mhp * .02 * dt);
+      if (u.t >= u.dur) { blast(P.x, P.y, 620, md() * 9, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); MI.ult = 0; MT.length = 0; } } }
+  for (let i = MT.length - 1; i >= 0; i--) { const m = MT[i]; if (play) m.t += dt; const k = Math.min(1, m.t / .45);
+    if (m.t < .45) { fx.gnd(m.x, m.y, 70 - 20 * k, pal.core, .9, 1, m.t, 0, 0, 1.3); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 5, 16, pal.core, .85, 0, 0); fx.rib([m.x - 180 * (1 - k), 18 + 520 * (1 - k), m.y - 120 * (1 - k), m.x, 18, m.y], 3, 6, pal.hot, 1, 0, 0); }
+    else if (play && !m.done) { m.done = true; blast(m.x, m.y, 115, md() * 3.2); MT.splice(i, 1); } }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+  void shellFx;
+}
+
+return { MIA, MSTAGES, MI, resetMia, keepMia, takeMia, evolveMia, miaSlots, mAbsorb, startMiaUlt, tickMia };
+})();
+
+// ---- aethora ----
+__m.aethora = (() => {
+const { fuseCast: infuse } = __m.fuse;
+const { techFx } = __m.tfx;
+// Aethora — soul manipulation: green spectral flame + black, with gold clock accents. Ghost hands rip souls out, chains of ectoplasm bind and turn enemies
+// into ghost thralls, a clock face at the cursor shreds souls with its sweeping hands. Every numbered ability is cast with its key (1-9). LMB = 1, RMB = 2.
+const { E, P, G, V, ctx, rnd, TAU, hurt, nearest, cdMul, cm1, cm2, sz } = __m.core;
+const { addShock } = __m.scene;
+const { snd } = __m.audio;
+const { hold } = __m.holds;
+const { PAL, ringBurst, gush, sigil, pop, lens, lensPulse, runeRing, ghost, clockFace, soulWisp, tickWisps, clearWisps } = __m.vfx;
+
+let AP      = { x: 0, y: 0 };
+const pal = PAL.aethora;
+const AETH = { id: 'aethora', n: 'Aethora, Soul Manipulation', c: 0x20e070,
+  d: 'Soul manipulation. TAP: a ghostly hand rips a soul out of an enemy and feeds it to you. HOLD: a clock opens at your cursor and its sweeping hands tear souls out of everything inside. RMB: Spirit Bind. Every level unlocks the next technique.' };
+const ASTAGES = [ // index = slot-1
+  { n: 'Soul Grasp', s: 'Grasp', d: '[1] LMB. A ghostly hand reaches out, rips the soul from the nearest enemy and pulls it into your palm, healing you. Hold LMB: a clock opens at your cursor and its sweeping hands tear souls out of every enemy inside.' },
+  { n: 'Spirit Bind', s: 'Bind', d: '[2] RMB. Chains of ectoplasm lash up to five enemies and hold them. When the chains break, the souls rise as ghost thralls that fight for you. HOLD RMB and release: Soul Harvest, a ring of giant ghost hands rises around your cursor and grabs up to 14 enemies at once.' },
+  { n: 'Life Drain', s: 'Drain', d: '[3] A green beam locks onto the nearest enemies for 2.2s, withers them and pours their life back into you along streaming soul-wisps.' },
+  { n: 'Soul Shield', s: 'Shield', d: '[4] / E. Five captured souls circle you as ghostly guards for 7s and absorb damage; when the guards fall they burst outward. Unlocked from the start.' },
+  { n: 'Soul Walk', s: 'Walk', d: '[5] / SHIFT. You become a ghost and phase to your cursor through enemies, tearing souls on the way. Your empty body is left standing and explodes. Unlocked from the start.' },
+  { n: 'Restless Legion', s: 'Legion', d: '[6] Three ranks of ghost soldiers charge along your aim, cutting through everything.' },
+  { n: 'Hourglass Stasis', s: 'Stasis', d: '[7] A gold hourglass-clock opens on the ground and freezes every enemy inside in time. When it ends, the lost time hits them all at once.' },
+  { n: 'Wailing Banshee', s: 'Banshee', d: '[8] Three screaming rings of ghostly faces sweep outward, stunning and shredding everything they cross.' },
+  { n: 'Reaping', s: 'Reaping', d: '[9] The souls of your recent kills rise as homing spirits (more kills, more spirits) and hunt down your enemies, healing you.' },
+];
+const KCD = [0, .5, .6, 5, 8, 3, 10, 12, 9, 14];
+const FREE = [4, 5];   // block (E) and dash (Shift) are unlocked from the start
+const AE      = { on: false, st: 0, mast: 0, cd: 0, sp: 0, k: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], mx: [0, .5, .6, 5, 8, 3, 10, 12, 9, 14], ult: 0, sh: 0, shT: 0, abs: 0, rk: 0 };
+const GR        = [], BD        = [], TH        = [], NV        = [], UL        = [], LD        = [], HU        = [], LG        = [], HG        = [], BN        = [], RP        = [];
+
+function soft() { AE.cd = AE.sp = AE.ult = AE.sh = AE.shT = AE.abs = 0; AE.rk = G.kills || 0; for (let i = 0; i < 10; i++) AE.k[i] = 0; GR.length = BD.length = TH.length = NV.length = UL.length = LD.length = HU.length = LG.length = HG.length = BN.length = RP.length = 0; clearWisps(); }
+function resetAeth() { AE.on = false; AE.st = 0; AE.mast = 0; soft(); }
+function keepAeth() { if (AE.on) soft(); }
+function takeAeth() { AE.on = true; AE.st = 2; soft(); G.blockSlot = 4; }
+function evolveAeth() { if (AE.st < ASTAGES.length) { AE.st++; while (FREE.includes(AE.st + 1)) AE.st++; } else AE.mast++; }
+
+const cdm = () => cdMul() * Math.pow(.96, AE.mast);
+const md = () => (22 + 3.7 * P.lv) * (1 + .15 * AE.mast);
+const aethSlots = () => ASTAGES.map((s, i) => ({ k: String(i + 1), n: s.s, cd: Math.max(0, i === 0 ? AE.cd : i === 1 ? AE.sp : AE.k[i + 1]), max: i === 0 ? .5 : i === 1 ? .6 : AE.mx[i + 1] || 1, on: AE.st >= i + 1 || FREE.includes(i + 1) }));
+const rdy = (n        ) => (AE.st >= n || FREE.includes(n)) && AE.k[n] <= 0;
+const use = (n        ) => { infuse(n); techFx('aethora', n, AP); AE.mx[n] = KCD[n] * cdm(); AE.k[n] = AE.mx[n]; };
+function aimPt(max        ) { let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > max) { tx = P.x + dx / l * max; ty = P.y + dy / l * max; } return { x: tx, y: ty }; }
+function segDist(px        , py        , x        , y        , a        , h        ) { const c = Math.cos(a), s = Math.sin(a), ex = px - x, ey = py - y, al = Math.max(-h, Math.min(h, ex * c + ey * s)); return Math.hypot(ex - c * al, ey - s * al); }
+/** Soul Shield: guards soak damage, then burst */
+function aAbsorb(dmg        ) {
+  if (!AE.on || AE.shT <= 0 || AE.sh <= 0 || dmg <= 0) return dmg;
+  const a = Math.min(AE.sh, dmg); AE.sh -= a; AE.abs += a; pop(P.x, P.y, 60, pal, .22); heal(.002);
+  if (AE.sh <= 0) { AE.shT = 0; shieldBurst(); }
+  return dmg - a;
+}
+function shieldBurst() { const d = md() * 2 + AE.abs * 1.5; AE.abs = 0; AE.sh = 0; for (const e of E) { if (!e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 220 ** 2) soulWisp(e.x, e.y, .003); } blast(P.x, P.y, 210, d, true); lensPulse(P.x, P.y, 320, .9, .6, true); }
+/** Soul Walk: leave a standing husk, phase through the enemies to the cursor, the husk explodes */
+function walk() {
+  use(5); const q = aimPt(440), x0 = P.x, y0 = P.y, a = Math.atan2(q.y - y0, q.x - x0), L = Math.hypot(q.x - x0, q.y - y0);
+  HU.push({ x: x0, y: y0, a, t: 0, dur: 1.1, done: false });
+  for (const e of E) { if (!e.dead && segDist(e.x, e.y, x0 + Math.cos(a) * L / 2, y0 + Math.sin(a) * L / 2, a, L / 2) < e.r + 60) { hit(e, md() * 2.2, x0, y0, 120); rip(e, .004, 2); } }
+  const pts           = []; for (let j = 0; j <= 8; j++) { const u = j / 8; pts.push(x0 + Math.cos(a) * L * u, 30 + Math.sin(u * 3.14) * 30, y0 + Math.sin(a) * L * u); } LD.push({ trail: pts, t: 0, dur: .7, tr: true });
+  P.x = q.x; P.y = q.y; P.vx = P.vy = 0; P.inv = Math.max(P.inv, .5); lensPulse(x0, y0, 220, .8, .5, true); snd.whoosh();
+}
+const heal = (pct        ) => { P.hp = Math.min(P.mhp, P.hp + P.mhp * pct); };
+function hit(e     , d        , ox        , oy        , kb        ) { if (!e.dead) hurt(e, d, ox, oy, kb); }
+function blast(x        , y        , R        , d        , big = false) {
+  for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 200); }
+  NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .25); gush(x, y, pal, big ? 34 : 14, big ? 380 : 250); snd.boom();
+}
+/** the soul leaves the body: a ghost rises from (x,y) and a few wisps stream to the caster */
+function rip(e     , healPct        , n = 3) { for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n); NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
+function addThrall(x        , y        , life        ) { if (TH.length < 14) TH.push({ x, y, a: Math.random() * TAU, life, max: life, tk: 0, seed: Math.random() * 9 }); }
+/** Midnight (stage-1 version): a sky clock tolls every 1.2s tearing souls from every nearby enemy, ghost thralls rise, twelve strikes at the end. */
+function startAethUlt() { UL.push({ t: 0, dur: 10, tl: .5, sp: .4, n: 0, ln: 0 }); AE.ult = 10; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
+
+let errT = 0;
+/** never let a bug in Aethora's effects freeze the game: errors are caught, logged once a second, and the effect lists are cleared */
+function tickAeth(dt        ) { try { tickAethIn(dt); } catch (err) { GR.length = BD.length = TH.length = NV.length = UL.length = 0; clearWisps(); const n = performance.now(); if (n - errT > 1000) { errT = n; console.error('[Aethora]', err); } } }
+function tickAethIn(dt        ) {
+  const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001; const pr = (n        ) => (G.cast            ).includes(n);
+  if (!G.aim) G.aim = { x: P.x, y: P.y };
+  const aim = G.tgt || G.aim; const ang = Math.atan2(aim.y - P.y, aim.x - P.x); AP = aim; const c = Math.cos(ang), s = Math.sin(ang);
+  if (AE.on && G.mouse && play) fx.gnd(G.aim.x, G.aim.y, 16, pal.mid, .9, 4, 0, 1, T * 1.5, 1.4);
+  if (play && AE.on) {
+    AE.cd -= dt; AE.sp -= dt;
+    if ((G.fire1 || pr(1) || G.auto) && AE.cd <= 0 && (G.mouse || G.auto || pr(1))) { const tg = nearest(AP.x, AP.y, 560) || nearest(P.x, P.y, 560);
+      if (!G.auto || tg) { AE.cd = .5 * cdm(); infuse(1); techFx('aethora', 1, AP); const m = cm1(); GR.push({ e: tg, tx: tg ? tg.x : P.x + c * 300, ty: tg ? tg.y : P.y + s * 300, t: 0, done: false, d: md() * 1.7 * m, m }); snd.zap(); } }
+    hold('aethora', dt, pal, ang, md(), AP);
+    if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1), q = aimPt(560), R = 90 + 230 * k;   // charging Soul Harvest: a ghost rises at the cursor and the hand ring grows
+      clockFace(q.x, q.y, R * .55, pal, .5 + .4 * k, T, T * 3 * (1 + k)); sigil(q.x, q.y, R, pal, .6, 5, T * .6); runeRing(q.x, q.y, R * 1.1, .5 * k, pal, T, 12, 6);
+      ghost(q.x, q.y, 40 + 100 * k, ang + Math.PI, .4 + .6 * k, T, pal, .7 + 1.1 * k);
+      for (let a = 0; a < 3 + Math.floor(6 * k); a++) { const an = T * 1.5 + a / (3 + 6 * k) * TAU; fx.p(q.x + Math.cos(an) * R, 18, q.y + Math.sin(an) * R, 0, 40, 0, .3, 10, pal.hot, 4, 0, 0, 1); } }
+    if ((G.spReq || pr(2)) && AE.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; AE.sp = (big ? 1.2 : .6) * cdm(); infuse(2); techFx('aethora', 2, AP); const m = cm2(), q = aimPt(560), R = big ? 160 + 120 * (G.cm2 - 1) : 620, cx = big ? q.x : AP.x, cy = big ? q.y : AP.y;
+      const tg = E.filter(e => !e.dead && e.type < 4 && (e.x - cx) ** 2 + (e.y - cy) ** 2 < R * R && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 760 ** 2).sort((a, b) => ((a.x - cx) ** 2 + (a.y - cy) ** 2) - ((b.x - cx) ** 2 + (b.y - cy) ** 2)).slice(0, big ? 14 : 5);
+      if (tg.length || big) { for (const e of tg) { e.hold = Math.max(e.hold || 0, big ? 1.6 : 2.2); } BD.push({ es: tg, t: 0, dur: big ? 1.6 : 2.2, m, done: false, big, cx, cy, R: big ? R : 0 }); if (big) { V.shake = Math.max(V.shake, .4); lensPulse(cx, cy, R * 1.6, .9, .7, true); } snd.boom(); } else { AE.sp = .15; } }
+    { const m = Math.max(AE.cd, AE.sp); AE.cd = AE.sp = m; }
+    for (let i = 3; i < 10; i++) AE.k[i] -= dt; if (AE.shT > 0) { AE.shT -= dt; if (AE.shT <= 0 && AE.abs > 0) shieldBurst(); }
+    if (pr(3) && rdy(3)) { use(3); LD.push({ t: 0, dur: 2.2, tk: 0, m: cm1(), es: []          }); snd.zap(); }
+    if (pr(4) && rdy(4)) { use(4); AE.sh = 55 + 8 * P.lv; AE.shT = 7; AE.abs = 0; snd.boom(); }
+    if ((pr(5) || G.dashReq) && rdy(5)) walk();
+    if (pr(6) && rdy(6)) { use(6); for (let rk = 0; rk < 3; rk++) for (let k = -2; k <= 2; k++) { const off = k * 62 + (rk % 2) * 31; LG.push({ x: P.x - s * off - c * (rk * 70), y: P.y + c * off - s * (rk * 70), a: ang, t: -rk * .12, hit: new Set        (), seed: Math.random() * 9 }); } snd.whoosh(); }
+    if (pr(7) && rdy(7)) { use(7); const q = aimPt(480); HG.push({ x: q.x, y: q.y, t: 0, dur: 4, R: 235, done: false }); lensPulse(q.x, q.y, 300, .8, .8); snd.boom(); }
+    if (pr(8) && rdy(8)) { use(8); BN.push({ x: P.x, y: P.y, t: 0, hit: [new Set        (), new Set        (), new Set        ()] }); V.shake = Math.max(V.shake, .5); snd.boom(); }
+    if (pr(9) && rdy(9)) { use(9); const n = Math.max(6, Math.min(20, (G.kills || 0) - AE.rk)); AE.rk = G.kills || 0; for (let k = 0; k < n; k++) { const an = k / n * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 260, vy: Math.sin(an) * 260, life: 3.2, t: 0, tg: null, tr: []             }); } snd.whoosh(); }
+  }
+  const hl = tickWisps(play ? dt : 0, P.x, P.y); if (hl > 0 && AE.on) heal(hl);
+  // ---- Soul Grasp: a ghost arm reaches out, the hand closes, a soul is torn loose and flies back ----
+  for (let i = GR.length - 1; i >= 0; i--) { const g = GR[i]; if (play) g.t += dt; const e = g.e && !g.e.dead ? g.e : null, tx = e ? e.x : g.tx, ty = e ? e.y : g.ty;
+    const rch = Math.min(1, g.t / .16), cl = Math.max(0, Math.min(1, (g.t - .16) / .14)), al = g.t < .5 ? 1 : Math.max(0, 1 - (g.t - .5) / .2);
+    const hx = P.x + (tx - P.x) * rch, hy = P.y + (ty - P.y) * rch, L = Math.hypot(tx - P.x, ty - P.y) || 1, nx = -(ty - P.y) / L, ny = (tx - P.x) / L;
+    const arm           = []; for (let j = 0; j <= 9; j++) { const u = j / 9, w = Math.sin(u * 3.14) * 34 * Math.sin(T * 8 + u * 5) * .5; arm.push(P.x + (hx - P.x) * u + nx * w, 30 + Math.sin(u * 3.14) * 24, P.y + (hy - P.y) * u + ny * w); }
+    fx.rib(arm, 26, 3, pal.mid, .5 * al, 0, 0); fx.rib(arm, 15, 3, [0, 0, 0], .93 * al, 4, 0); fx.rib(arm, 4, 1.5, pal.core, .85 * al, 0, 0);
+    const base = Math.atan2(hy - P.y, hx - P.x), spread = (1 - cl) * .9 + .12;   // five fingers curl shut as the hand closes
+    for (let f = -2; f <= 2; f++) { const fa = base + f * spread * .5, fl = 40 - Math.abs(f) * 5, fp           = []; for (let j = 0; j <= 4; j++) { const u = j / 4; fp.push(hx + Math.cos(fa) * fl * u + Math.cos(fa + 1.57) * f * -6 * cl, 54 + Math.sin(u * 2) * 8 - u * 6 * cl, hy + Math.sin(fa) * fl * u + Math.sin(fa + 1.57) * f * -6 * cl); }
+      fx.rib(fp, 9, 2, [0, 0, 0], .95 * al, 4, 0); fx.rib(fp, 3, 1, pal.hot, .9 * al, 0, 0); }
+    fx.p(hx, 56, hy, 0, 0, 0, .1, 40 + 40 * cl, pal.core, 0, 0, 0, .7 * al);
+    if (play && !g.done && g.t >= .3) { g.done = true; if (e) { hit(e, g.d, P.x, P.y, 90); rip(e, .012 * g.m); pop(e.x, e.y, 70, pal, .3); snd.hit(); } else { soulWisp(g.tx, g.ty, 0); } V.shake = Math.max(V.shake, .15); }
+    if (g.t >= .7) GR.splice(i, 1); }
+  // ---- Spirit Bind: chains of ectoplasm lash the enemies and hold them; when they break the souls rise as thralls ----
+  for (let i = BD.length - 1; i >= 0; i--) { const b = BD[i]; if (play) b.t += dt; const lash = Math.min(1, b.t / .25), al = Math.min(1, (b.dur - b.t) * 3 + .2);
+    if (b.big) { const rs = Math.min(1, b.t / .45), cl = Math.min(1, Math.max(0, (b.t - .45) / .6)), n = 10;   // Soul Harvest: giant ghost hands rise from the ground around the cursor, then close in
+      fx.gnd(b.cx, b.cy, b.R * 1.15, pal.mid, .35 * al, 0, 0, 0, 0, .7); fx.gnd(b.cx, b.cy, b.R, [0, 0, 0], .55 * al, 3, T * .1, 5, 0, .8); sigil(b.cx, b.cy, b.R, pal, .6 * al, 7, T * .5);
+      for (let k = 0; k < n; k++) { const an = k / n * TAU + .3, rr = b.R * (1 - .8 * cl), pts           = [];
+        for (let j = 0; j <= 8; j++) { const u = j / 8, ra = rr * (1 - .3 * u * cl); pts.push(b.cx + Math.cos(an) * ra, 4 + Math.sin(u * 1.9) * 150 * rs * (1 - .35 * cl), b.cy + Math.sin(an) * ra); }
+        fx.rib(pts, 38, 6, pal.mid, .45 * al, 0, 0); fx.rib(pts, 24, 5, [0, 0, 0], .95 * al, 4, 0); fx.rib(pts, 5, 1.5, pal.core, .8 * al, 0, 0);
+        const tp = [pts[24], pts[25], pts[26]], dr = Math.atan2(b.cy - tp[2], b.cx - tp[0]); for (let f = -2; f <= 2; f++) { const fa = dr + f * (.5 - .4 * cl), fp           = []; for (let j = 0; j <= 3; j++) { const u = j / 3; fp.push(tp[0] + Math.cos(fa) * 60 * u, tp[1] + 8 * u - 22 * u * cl, tp[2] + Math.sin(fa) * 60 * u); } fx.rib(fp, 12, 2, [0, 0, 0], .95 * al, 4, 0); fx.rib(fp, 4, 1, pal.hot, .9 * al, 0, 0); }
+        if (Math.random() < .5) fx.p(b.cx + Math.cos(an) * rr, 10, b.cy + Math.sin(an) * rr, 0, rnd(60, 160), 0, .6, 8, pal.core, 0, 1.2, 0, al); }
+      if (play) for (const e of b.es) { if (!e.dead && e.type < 4 && cl > 0) { const dx = b.cx - e.x, dy = b.cy - e.y, d = Math.hypot(dx, dy) || 1; e.x += dx / d * 120 * cl * dt; e.y += dy / d * 120 * cl * dt; } } }
+    for (const e of b.es) { if (e.dead) continue; const ex = P.x + (e.x - P.x) * lash, ey = P.y + (e.y - P.y) * lash, L = Math.hypot(e.x - P.x, e.y - P.y) || 1, nx = -(e.y - P.y) / L, ny = (e.x - P.x) / L, ch           = [];
+      for (let j = 0; j <= 12; j++) { const u = j / 12, w = Math.sin(u * 12 + T * 6) * 8 * (1 - lash * .5); ch.push(P.x + (ex - P.x) * u + nx * w, 24 + Math.sin(u * 3.14) * 18, P.y + (ey - P.y) * u + ny * w); }
+      fx.rib(ch, 10, 10, pal.mid, .5 * al, 0, 0); fx.rib(ch, 3, 3, pal.hot, .85 * al, 7, 0);
+      if (lash >= 1) { for (let r = 0; r < 2; r++) { const ring           = []; for (let j = 0; j <= 16; j++) { const an = j / 16 * TAU + T * (2 + r) * (r ? -1 : 1); ring.push(e.x + Math.cos(an) * (e.r + 10 + r * 6), 14 + r * 10, e.y + Math.sin(an) * (e.r + 10 + r * 6)); } fx.rib(ring, 3, 3, pal.hot, .8 * al, 7, 0); }
+        fx.p(e.x + rnd(-8, 8), 30, e.y + rnd(-8, 8), rnd(-20, 20), rnd(20, 70), rnd(-20, 20), .6, 7, pal.core, 0, 1.2, 0, al); if (play) e.hold = Math.max(e.hold || 0, .3); } }
+    if (play && !b.done && b.t >= b.dur) { b.done = true; for (const e of b.es) { if (e.dead) continue; hit(e, md() * (b.big ? 3.4 : 2.4) * b.m, P.x, P.y, 0); rip(e, .01, 3); addThrall(e.x, e.y, (b.big ? 8 : 5) + 1.5 * b.m); } if (b.big) { blast(b.cx, b.cy, b.R * .9, md() * 2, true); heal(.06); } snd.boom(); }
+    if (b.t >= b.dur + .1) BD.splice(i, 1); }
+  // ---- thralls: ghost soldiers of freed souls, hunting the nearest enemy and slashing as they pass ----
+  for (let i = TH.length - 1; i >= 0; i--) { const h = TH[i]; if (play) { h.life -= dt; h.tk -= dt; const tg = nearest(h.x, h.y, 700);
+      if (tg) { const dx = tg.x - h.x, dy = tg.y - h.y, d = Math.hypot(dx, dy) || 1; const da0 = Math.atan2(dy, dx) - h.a, da = Math.atan2(Math.sin(da0), Math.cos(da0)); h.a += da * Math.min(1, dt * 8); h.x += Math.cos(h.a) * 330 * dt; h.y += Math.sin(h.a) * 330 * dt;
+        if (h.tk <= 0 && d < tg.r + 70) { h.tk = .35; hit(tg, md() * .9, h.x, h.y, 120); soulWisp(tg.x, tg.y, .002); gush(tg.x, tg.y, pal, 3, 180); } } else { h.x += Math.cos(h.a) * 80 * dt; h.y += Math.sin(h.a) * 80 * dt; } }
+    const env = Math.min(1, h.life * 2, (h.max - h.life) * 4); if (env > .02) ghost(h.x, h.y, 70, h.a, env, T + h.seed, pal, .95);
+    if (h.life <= 0) { pop(h.x, h.y, 60, pal, .2); TH.splice(i, 1); } }
+  // ---- Life Drain: a beam locks onto the nearest enemies, withers them, and soul-wisps pour back to you ----
+  for (let i = LD.length - 1; i >= 0; i--) { const l = LD[i]; if (play) l.t += dt;
+    if (l.tr) { const al = 1 - l.t / l.dur; if (al <= 0) { LD.splice(i, 1); continue; } fx.rib(l.trail, 40, 4, pal.mid, .5 * al, 0, 0); fx.rib(l.trail, 12, 2, pal.core, .9 * al, 8, 0); for (let j = 0; j < l.trail.length; j += 3) fx.p(l.trail[j], l.trail[j + 1], l.trail[j + 2], rnd(-30, 30), rnd(10, 60), rnd(-30, 30), .5, 8, pal.hot, 0, 1.2, 0, al); continue; }
+    const env = Math.min(1, l.t * 6, (l.dur - l.t) * 4); if (play) { l.tk -= dt; if (l.tk <= 0 || !l.es.length) { l.es = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 470 ** 2).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 3); } }
+    const drain = play && l.tk <= 0; if (drain) l.tk = .15;
+    for (const e of l.es) { if (e.dead) continue; const L = Math.hypot(e.x - P.x, e.y - P.y) || 1, nx = -(e.y - P.y) / L, ny = (e.x - P.x) / L, ch           = [];
+      for (let j = 0; j <= 14; j++) { const u = j / 14, w = Math.sin(u * 9 - T * 14) * 12 * Math.sin(u * 3.14); ch.push(P.x + (e.x - P.x) * u + nx * w, 34 + Math.sin(u * 3.14) * 16, P.y + (e.y - P.y) * u + ny * w); }
+      fx.rib(ch, 30, 8, pal.mid, .45 * env, 0, 0); fx.rib(ch, 11, 4, pal.core, .85 * env, 6, 0); fx.rib(ch, 3, 1.5, pal.hot, env, 0, 0);
+      const fl = (T * 1.6) % 1; for (let q = 0; q < 3; q++) { const u = 1 - ((fl + q / 3) % 1); fx.p(P.x + (e.x - P.x) * u, 36 + Math.sin(u * 3.14) * 16, P.y + (e.y - P.y) * u, 0, 0, 0, .1, 15, pal.hot, 0, 0, 0, env); }   // life flows back to you
+      fx.gnd(e.x, e.y, e.r * 2 + 20, [0, 0, 0], .6 * env, 3, 0, 1, 0, 1); fx.p(e.x + rnd(-8, 8), 14, e.y + rnd(-8, 8), 0, rnd(20, 60), 0, .5, 7, [.1, .6, .2], 0, 1.2, 0, env);
+      if (drain) { hit(e, md() * .55 * l.m, P.x, P.y, 0); if (Math.random() < .5) soulWisp(e.x, e.y, .003); heal(.0025); } }
+    fx.gnd(P.x, P.y, 56, pal.core, .5 * env, 1, .3, 0, 0, 1.1); if (l.t >= l.dur) LD.splice(i, 1); }
+  // ---- Soul Walk husk: the empty body stands where you left it, then detonates ----
+  for (let i = HU.length - 1; i >= 0; i--) { const h = HU[i]; if (play) h.t += dt; const k = h.t / h.dur, env = Math.min(1, (1 - k) * 2, h.t * 6);
+    ghost(h.x, h.y, 78 + 12 * Math.sin(h.t * 20) * k, h.a, env, T, pal, 1.05); fx.gnd(h.x, h.y, 70 + 40 * k, pal.core, .5 * k, 1, h.t, 0, 0, 1.2); lens(h.x, h.y, 120 + 120 * k, .25 * k);
+    if (play && !h.done && h.t >= h.dur) { h.done = true; blast(h.x, h.y, 180, md() * 3, true); lensPulse(h.x, h.y, 300, 1, .5, true); for (const e of E) { if (!e.dead && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < 200 ** 2) soulWisp(e.x, e.y, .003); } HU.splice(i, 1); } }
+  // ---- Restless Legion: ranks of ghost soldiers charge in a line ----
+  for (let i = LG.length - 1; i >= 0; i--) { const g = LG[i]; if (play) g.t += dt; if (g.t < 0) continue; const sp = 760, cs = Math.cos(g.a), sn = Math.sin(g.a); if (play) { g.x += cs * sp * dt; g.y += sn * sp * dt; }
+    const env = Math.min(1, g.t * 6, (1.05 - g.t) * 5); ghost(g.x, g.y, 74, g.a, env, T + g.seed, pal, .9); const tr = [g.x - cs * 160, 22, g.y - sn * 160, g.x, 22, g.y]; fx.rib(tr, 3, 24, pal.mid, .5 * env, 0, 0); fx.rib(tr, 1, 8, pal.core, .8 * env, 0, 0);
+    fx.rib([g.x + cs * 20, 56, g.y + sn * 20, g.x + cs * 78, 54, g.y + sn * 78], 5, 1, pal.hot, .9 * env, 5, 0);   // each soldier carries a spectral spear
+    if (play) { for (const e of E) { if (e.dead || g.hit.has(e.id)) continue; if ((e.x - g.x) ** 2 + (e.y - g.y) ** 2 < (e.r + 60) ** 2) { g.hit.add(e.id); hit(e, md() * 1.7, g.x - cs * 40, g.y - sn * 40, 180); gush(e.x, e.y, pal, 4, 200); if (Math.random() < .4) soulWisp(e.x, e.y, .0015); } } }
+    if (g.t >= 1.05) LG.splice(i, 1); }
+  // ---- Hourglass Stasis: a gold hourglass-clock on the ground; time stops for everyone inside, then catches up ----
+  for (let i = HG.length - 1; i >= 0; i--) { const h = HG[i]; if (play) h.t += dt; const k = Math.min(1, h.t / .4), al = Math.min(1, h.t * 4, (h.dur - h.t) * 3 + .2), R = h.R * k;
+    clockFace(h.x, h.y, R, pal, al, T, -h.t * 5); sigil(h.x, h.y, R * 1.2, pal, .45 * al, 4, T * .3); runeRing(h.x, h.y, R * 1.12, .4 * al, pal, T, 14, 6);
+    const hs = R * .55, tp = (sd        ) => [h.x - hs * .7, 96 * k, h.y + sd * 0, h.x + hs * .7, 96 * k, h.y + sd * 0], neck = 12;   // the hourglass: two gold triangles meeting at the neck
+    fx.rib([h.x - hs * .7, 14, h.y, h.x - neck, 52 * k, h.y, h.x - hs * .7, 96 * k, h.y], 6, 6, pal.hot, .95 * al, 0, 0); fx.rib([h.x + hs * .7, 14, h.y, h.x + neck, 52 * k, h.y, h.x + hs * .7, 96 * k, h.y], 6, 6, pal.hot, .95 * al, 0, 0);
+    fx.rib(tp(0).slice(0, 6), 6, 6, pal.hot, .9 * al, 0, 0); fx.rib([h.x - hs * .7, 14, h.y, h.x + hs * .7, 14, h.y], 6, 6, pal.hot, .9 * al, 0, 0);
+    for (let q = 0; q < 3; q++) fx.p(h.x + rnd(-6, 6), 52 * k - ((T * 120 + q * 20) % 38), h.y + rnd(-3, 3), 0, -60, 0, .4, 5, pal.hot, 0, 0, 0, al * .9);   // sand falling through the neck
+    if (play) { for (const e of E) { if (e.dead || (e.x - h.x) ** 2 + (e.y - h.y) ** 2 > (R + e.r) ** 2) continue; if (e.type < 4) e.hold = Math.max(e.hold || 0, .3); else e.sil = Math.max(e.sil, .5); fx.p(e.x, e.r + 10, e.y, 0, 0, 0, .1, 22, pal.hot, 4, 0, 0, .8 * al); }
+      if (!h.done && h.t >= h.dur) { h.done = true; for (const e of E) { if (!e.dead && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < (h.R + e.r) ** 2) { hit(e, md() * 4.2, h.x, h.y, 260); soulWisp(e.x, e.y, .003); } } blast(h.x, h.y, h.R, 0, true); lensPulse(h.x, h.y, h.R * 1.8, 1, .6, true); HG.splice(i, 1); } } }
+  // ---- Wailing Banshee: three rings of screaming ghost faces sweep outward ----
+  for (let i = BN.length - 1; i >= 0; i--) { const b = BN[i]; if (play) b.t += dt;
+    for (let r = 0; r < 3; r++) { const t0 = b.t - r * .28; if (t0 < 0) continue; const p = Math.min(1, t0 / 1.1), R = 40 + 480 * p, al = 1 - p, nF = 9;
+      const ring           = []; for (let j = 0; j <= 36; j++) { const an = j / 36 * TAU; ring.push(b.x + Math.cos(an) * R, 20, b.y + Math.sin(an) * R * .96); } fx.rib(ring, 22 * al + 4, 22 * al + 4, pal.core, .6 * al, 8, 0); fx.rib(ring, 5, 5, pal.hot, .9 * al, 0, 0);
+      for (let f = 0; f < nF; f++) { const an = f / nF * TAU + r * .35 + p * .8, hx = b.x + Math.cos(an) * R, hy = b.y + Math.sin(an) * R; ghost(hx, hy, 60 + 30 * Math.sin(T * 12 + f), an + Math.PI, al * .9, T + f, pal, .6); }
+      if (play && p < 1) for (const e of E) { if (e.dead || b.hit[r].has(e.id)) continue; const d = Math.hypot(e.x - b.x, e.y - b.y); if (Math.abs(d - R) < e.r + 36) { b.hit[r].add(e.id); hit(e, md() * 1.6, b.x, b.y, 200); if (e.type < 4) e.hold = Math.max(e.hold || 0, .8); soulWisp(e.x, e.y, .002); } } }
+    lens(b.x, b.y, 80 + 480 * Math.min(1, b.t / 1.1), .35 * (1 - Math.min(1, b.t / 1.5))); if (b.t >= 1.7) BN.splice(i, 1); }
+  // ---- Reaping: the souls of recent kills rise and hunt ----
+  for (let i = RP.length - 1; i >= 0; i--) { const r = RP[i]; if (play) { r.t += dt; r.life -= dt;
+      if (!r.tg || r.tg.dead) r.tg = r.t > .35 ? nearest(r.x, r.y, 900) : null;
+      if (r.tg) { const dx = r.tg.x - r.x, dy = r.tg.y - r.y, d = Math.hypot(dx, dy) || 1, ac = 3000; r.vx += dx / d * ac * dt; r.vy += dy / d * ac * dt; const v = Math.hypot(r.vx, r.vy); if (v > 780) { r.vx *= 780 / v; r.vy *= 780 / v; } if (d < r.tg.r + 28) { hit(r.tg, md() * 1.5, r.x, r.y, 120); soulWisp(r.tg.x, r.tg.y, .004); blast(r.x, r.y, 70, 0); RP.splice(i, 1); continue; } }
+      else { r.vx *= 1 - dt; r.vy *= 1 - dt; }
+      r.x += r.vx * dt; r.y += r.vy * dt; r.tr.push(r.x, r.y); if (r.tr.length > 20) r.tr.splice(0, 2); }
+    if (r.tr.length >= 6) { const tp           = []; for (let j = 0; j < r.tr.length; j += 2) tp.push(r.tr[j], 36 + Math.sin(T * 6 + j) * 8, r.tr[j + 1]); fx.rib(tp, 2, 22, pal.mid, .6, 0, 0); fx.rib(tp, 1, 9, pal.core, .95, 0, 0); }
+    fx.p(r.x, 38, r.y, 0, 0, 0, .1, 34, pal.hot, 0, 0, 0, 1); fx.p(r.x - 5, 44, r.y, 0, 0, 0, .1, 9, [3, 3, 3], 4, 0, 0, 1); fx.p(r.x + 5, 44, r.y, 0, 0, 0, .1, 9, [3, 3, 3], 4, 0, 0, 1);   // a tiny skull-flame with two white eyes
+    if (r.life <= 0) { pop(r.x, r.y, 40, pal, .2); RP.splice(i, 1); } }
+  // ---- Soul Shield: five captured souls circle you as guards ----
+  if (AE.shT > 0 && AE.sh > 0) { const al = Math.min(1, AE.shT * 2), f = AE.sh / (55 + 8 * P.lv);
+    for (let k = 0; k < 5; k++) { const an = T * 1.8 + k / 5 * TAU, px = P.x + Math.cos(an) * 66, py = P.y + Math.sin(an) * 66; ghost(px, py, 46, an + Math.PI / 2, al * (.4 + .6 * f), T + k, pal, .55); }
+    fx.gnd(P.x, P.y, 86, pal.mid, .3 * al * f, 0, 0, 0, 0, .8); sigil(P.x, P.y, 76, pal, .35 * al, 8, T); }
+  // ---- Midnight (ultimate): a clock the size of the sky; each toll tears the souls from everyone nearby ----
+  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; AE.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 2.5, (u.dur - u.t) * 2), sweep = u.t * 6.2;
+    clockFace(P.x, P.y, 300, pal, .9 * env, T, sweep); clockFace(P.x, P.y, 120, pal, .6 * env, T * 1.5, -sweep * 1.7); runeRing(P.x, P.y, 330, .4 * env, pal, T, 12, 6); lens(P.x, P.y, 420, .25 * env, true);
+    if (play) { u.tl -= dt; u.sp -= dt;
+      if (u.tl <= 0 && u.t < u.dur - .5) { u.tl = 1.2; u.n++; for (const e of E) { if (e.dead || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue; hit(e, md() * 1.5, P.x, P.y, 40); if (Math.random() < .4) soulWisp(e.x, e.y, .004); }
+        addShock(P.x, P.y, 10, 700, .6, .4); V.shake = Math.max(V.shake, .3); lensPulse(P.x, P.y, 500, .8, .5, true); snd.boom(); }
+      if (u.sp <= 0 && u.t < u.dur - 1) { u.sp = .5; const tg = nearest(P.x, P.y, 600); const a = Math.random() * TAU; addThrall(tg ? tg.x + Math.cos(a) * 120 : P.x + Math.cos(a) * 200, tg ? tg.y + Math.sin(a) * 120 : P.y + Math.sin(a) * 200, 4); }
+      heal(.02 * dt);
+      if (u.n > 0 && u.n !== u.ln && u.n % 3 === 0 && u.t < u.dur - 1) { u.ln = u.n; const tg = nearest(P.x, P.y, 800), a0 = tg ? Math.atan2(tg.y - P.y, tg.x - P.x) : Math.random() * TAU, cs0 = Math.cos(a0), sn0 = Math.sin(a0); for (let rk = 0; rk < 3; rk++) for (let k = -2; k <= 2; k++) { const off = k * 62 + (rk % 2) * 31; LG.push({ x: P.x - sn0 * off - cs0 * rk * 70, y: P.y + cs0 * off - sn0 * rk * 70, a: a0, t: -rk * .12, hit: new Set        (), seed: Math.random() * 9 }); } }
+      if (u.t >= u.dur) { BN.push({ x: P.x, y: P.y, t: 0, hit: [new Set        (), new Set        (), new Set        ()] }); for (let k = 0; k < 12; k++) { const an = k / 12 * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 300, vy: Math.sin(an) * 300, life: 3.2, t: 0, tg: null, tr: []             }); } for (const e of E) { if (!e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 900 * 900) { hit(e, md() * 8, P.x, P.y, 300); rip(e, .006, 2); } } blast(P.x, P.y, 640, 0, true); lensPulse(P.x, P.y, 900, 1, .8, true); UL.splice(i, 1); AE.ult = 0; } } }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+  void sz;
+}
+
+return { AETH, ASTAGES, AE, resetAeth, keepAeth, takeAeth, evolveAeth, aethSlots, aAbsorb, startAethUlt, tickAeth };
+})();
+
 // ---- ults ----
 __m.ults = (() => {
 const { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, vibe } = __m.core;
@@ -2937,6 +3472,8 @@ const { startVoidUlt } = __m.abyss;
 const { startSpaceUlt } = __m.space;
 const { startDustUlt } = __m.dust;
 const { startShrineUlt } = __m.shrine;
+const { startMiaUlt } = __m.mia;
+const { startAethUlt } = __m.aethora;
 const { lensPulse } = __m.vfx;
 
 const UD = [
@@ -2944,12 +3481,14 @@ const UD = [
   { id: 1, n: 'Orbital Strike', c: 0xffffff, d: 'A barrage of light pillars rains on the battlefield.' },
   { id: 2, n: 'Void Collapse', c: 0xa05bff, d: 'A black hole drags everything in, then collapses in a blast.' },
   { id: 3, n: 'Celestial Ascension', c: 0xe9e1ff, d: 'Grow wings, become invulnerable and rain pillars of light.' },
+  { id: 12, n: 'Midnight', c: 0x20e070, d: 'A clock the size of the sky opens above you. It tolls every 1.2s, tearing the souls from every enemy nearby, ghost thralls rise to fight for you, you regenerate, and at the twelfth stroke every soul is ripped out at once.' },
+  { id: 11, n: 'Beyond All', c: 0xd01a4a, d: 'An eclipse opens above you. For 10s dark meteors fall on your enemies, void dragons sweep out from you every few seconds, a shadow phoenix dives at the halfway point, you regenerate, and it ends in a cosmic collapse.' },
   { id: 10, n: 'Malevolent Shrine', c: 0xe0143c, d: 'Your domain opens: a black shrine field with pillars at its rim. For 8s everything inside is cut apart without pause, Black Flashes hit the nearest enemy, and you heal and move faster. It ends in a huge cross-cut.' },
   { id: 9, n: 'Jinton: Genesis Annihilation', c: 0xffc94a, d: 'A vast cube of dust closes around the field, holds everything, then erases all matter inside.' },
   { id: 8, n: 'Ultimate Space Law', c: 0xb8a8ff, d: 'Space itself is rewritten: every enemy is frozen in a grid, then folded into one point and crushed.' },
   { id: 7, n: 'Void Eclipse', c: 0x6fa8ff, d: 'An eclipse swallows the arena: enemies crawl, void spears rain down, then everything collapses.' },
   { id: 6, n: 'The Sword That Never Was', c: 0xdfe6ff, d: 'A colossal blade of dawn falls from the sky: a screen-wide blast, then a beacon that slows everything.', },
-  { id: 5, n: 'Queen of Anguish', c: 0xff2a3a, d: 'Absolute form: blood wings, claws twice as fast and +50% damage, regen, +40% speed.', },
+  { id: 5, n: 'Queen of Anguish', c: 0xff2a3a, d: 'Coronation: a blood nova hurls everything back. For 14s you reign, invulnerable and +50% speed: 2x damage, cooldowns cut by 60%, wing lashes at the nearest enemy, six orbiting blood blades, impaling spikes under 6 enemies every 2s, 4% HP regen per second. It ends in a huge collapse.', },
   { id: 4, n: 'Faded: Global Erasure', c: 0xd13bff, d: 'A reality-break sphere erases everything on screen.' },
 ];
                                                                                   
@@ -3029,6 +3568,10 @@ function castUlt(k        ) {
     startDustUlt();
   } else if (k === 10) {
     startShrineUlt();
+  } else if (k === 11) {
+    startMiaUlt();
+  } else if (k === 12) {
+    startAethUlt();
   } else {
     let done = false; list.push({ t: 0, dur: 2.2, f: (dt, u) => { const t = u.t; const e = 1 - Math.pow(1 - Math.min(1, t / 1.15), 3); const R = e * 820; const a = t < 1.3 ? 1 : Math.max(0, 1 - (t - 1.3) / .9);
       V.gl = Math.max(V.gl, 1 * a); V.ab = Math.max(V.ab, .008 * a);
@@ -3048,12 +3591,14 @@ __m.game = (() => {
 const { E, GEMS, P, G, V, ctx, hex, rnd, TAU, clamp, needFor, rbReq, rbMul, nearest, vibe, Enemy } = __m.core;
 const { tickTfx, clearTfx } = __m.tfx;
 const { updateWeapons, resetWeapons } = __m.weapons;
-const { W, WD, INF, giveWeapon, fuseCast, fuseHold } = __m.fuse;
+const { W, WD, INF, giveWeapon, syncInf, fuseCast, fuseHold } = __m.fuse;
 const { clawsSlots } = __m.claws;
 const { swordSlots } = __m.sword;
 const { voidSlots } = __m.abyss;
 const { spaceSlots } = __m.space;
 const { dustSlots } = __m.dust;
+const { aAbsorb, AE, AETH, ASTAGES, takeAeth, evolveAeth, resetAeth, keepAeth, tickAeth, aethSlots } = __m.aethora;
+const { mAbsorb, MI, MIA, MSTAGES, takeMia, evolveMia, resetMia, keepMia, tickMia, miaSlots } = __m.mia;
 const { shrineSlots, SHR, SHRINE, SHSTAGES, takeShrine, evolveShrine, resetShrine, keepShrine, tickShrine, shAbsorb } = __m.shrine;
 const { UD, beginUlt, seqTick, tickUlts, clearUlts } = __m.ults;
 const { snd } = __m.audio;
@@ -3085,16 +3630,18 @@ function recalc() {
   P.cd = 1.6 * Math.pow(.92, g('haste')); P.vamp = .35 * g('vamp'); P.arm = Math.pow(.9, g('arm'));
 }
 function fullReset(keepTime         ) { clearTfx();
-  E.length = 0; GEMS.length = 0; if (!keepTime) { resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
+  E.length = 0; GEMS.length = 0; if (!keepTime) { G.rbRun = 0; resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); G.legacy = false; G.tint = null; G.mainCol = 0; } else { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); keepAeth(); } clearUlts(); P.pl = {}; P.lv = 0; P.xp = 0; P.need = needFor(0); P.mhp = 100; P.hp = 100; recalc(); P.hp = P.mhp; P.x = P.y = 0; P.inv = 0;
   if (!keepTime) G.ult = -1; G.ultAsked = true; G.charge = 0; G.pend = 0; G.spawnT = 0; G.eliteT = 25; G.bossT = 120; if (!keepTime) { G.time = 0; G.kills = 0; }
 }
 function newRun() { G.sandbox = false; { const sb = document.getElementById('sb'); if (sb) sb.style.display = 'none'; } fullReset(false); G.state = 'play'; G.pend = 0; startPick(1); }
-function rebirth() { G.rb++; G.rbBest = Math.max(G.rbBest, G.rb); try { localStorage.setItem('ns3d_rb', String(G.rb)); } catch (e) {} fullReset(true); V.flash = 1; borrowPick(); snd.ult(); }
+function rebirth() { G.rb++; G.rbRun = (G.rbRun || 0) + 1; G.rbBest = Math.max(G.rbBest, G.rb); try { localStorage.setItem('ns3d_rb', String(G.rb)); } catch (e) {} fullReset(true); V.flash = 1; borrowPick(); snd.ult(); }
 const borrowCap = () => 99; // no slot unlocking: every rebirth simply grants one infusion (see borrowPick)
 function setMain(col        , pal     ) { G.pal = pal; G.mainCol = col; G.tint = makeTint(pal); }
 function startPick(n = 1) {
   const opts        = [];
-  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on) { opts.push({ t: SHRINE.n, s: 'MAIN POWER', d: SHRINE.d, c: SHRINE.c, f: () => { takeShrine(); setMain(SHRINE.c, PAL.shrine); ultPick(); } });
+  if (!C.on && !S.on && !AB.on && !SP.on && !D.on && !SHR.on && !MI.on && !AE.on) { opts.push({ t: AETH.n, s: 'MAIN POWER', d: AETH.d, c: AETH.c, f: () => { takeAeth(); setMain(AETH.c, PAL.aethora); ultPick(); } });
+     opts.push({ t: MIA.n, s: 'MAIN POWER', d: MIA.d, c: MIA.c, f: () => { takeMia(); setMain(MIA.c, PAL.mia); ultPick(); } });
+    opts.push({ t: SHRINE.n, s: 'MAIN POWER', d: SHRINE.d, c: SHRINE.c, f: () => { takeShrine(); setMain(SHRINE.c, PAL.shrine); ultPick(); } });
     opts.push({ t: DUST.n, s: 'MAIN POWER', d: DUST.d, c: DUST.c, f: () => { takeDust(); setMain(DUST.c, PAL.dust); ultPick(); } });
     opts.push({ t: SPACE.n, s: 'MAIN POWER', d: SPACE.d, c: SPACE.c, f: () => { takeSpace(); setMain(SPACE.c, PAL.space); ultPick(); } });
     opts.push({ t: VOID.n, s: 'MAIN POWER', d: VOID.d, c: VOID.c, f: () => { takeVoid(); setMain(VOID.c, PAL.abyss); ultPick(); } });
@@ -3103,12 +3650,12 @@ function startPick(n = 1) {
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your power', opts);
 }
 function ultPick() {
-  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : -1;
+  const rid = C.on ? 5 : S.on ? 6 : AB.on ? 7 : SP.on ? 8 : D.on ? 9 : SHR.on ? 10 : MI.on ? 11 : AE.on ? 12 : -1;
   const list = UD.slice().sort((a, b) => (b.id === rid ? 1 : 0) - (a.id === rid ? 1 : 0));
   G.startPick = true; G.state = 'pick'; ui.cards('Choose your ULTIMATE (SPACE when charged)', list.map(u => ({ t: u.n, s: u.id === rid ? 'RECOMMENDED · MATCHES YOUR POWER' : 'ULTIMATE', d: u.d, c: u.c, rec: u.id === rid, f: () => { G.ult = u.id; closePick(); } })));
 }
 function closePick() { G.startPick = false; G.state = 'play'; ui.hide(); }
-const mainSlots = ()        => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : []).filter((s     ) => s.on);
+const mainSlots = ()        => (C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : []).filter((s     ) => s.on);
 /** a new infusion always mixes into BOTH the LMB and RMB techniques (slot 12) — no choice to make */
 function attachAuto(w     ) { giveWeapon(w.id, 12); }
 function attachPick(w     , done            ) { giveWeapon(w.id, 12); done(); }
@@ -3127,6 +3674,12 @@ function levelCards() {
   if (D.on) { const nx = DSTAGES[D.st];
     ev = nx ? { t: DUST.n + ' — ' + nx.n, s: 'UNLOCK [' + (D.st + 1) + ']', d: nx.d, c: DUST.c, lv: D.st, f: () => evolveDust() }
       : { t: DUST.n + ' — Mastery', s: 'MASTERY ' + D.mast + ' → ' + (D.mast + 1), d: '+15% damage, -4% cooldowns.', c: DUST.c, lv: D.st + D.mast, f: () => evolveDust() }; }
+  if (AE.on) { const nx = ASTAGES[AE.st];
+    ev = nx ? { t: AETH.n + ' — ' + nx.n, s: 'UNLOCK [' + (AE.st + 1) + ']', d: nx.d, c: AETH.c, lv: AE.st, f: () => evolveAeth() }
+      : { t: AETH.n + ' — Mastery', s: 'MASTERY ' + AE.mast + ' → ' + (AE.mast + 1), d: '+15% damage, -4% cooldowns.', c: AETH.c, lv: AE.st + AE.mast, f: () => evolveAeth() }; }
+  if (MI.on) { const nx = MSTAGES[MI.st];
+    ev = nx ? { t: MIA.n + ' — ' + nx.n, s: 'UNLOCK [' + (MI.st + 1) + ']', d: nx.d, c: MIA.c, lv: MI.st, f: () => evolveMia() }
+      : { t: MIA.n + ' — Mastery', s: 'MASTERY ' + MI.mast + ' → ' + (MI.mast + 1), d: '+15% damage, -4% cooldowns.', c: MIA.c, lv: MI.st + MI.mast, f: () => evolveMia() }; }
   if (SHR.on) { const nx = SHSTAGES[SHR.st];
     ev = nx ? { t: SHRINE.n + ' — ' + nx.n, s: 'UNLOCK [' + (SHR.st + 1) + ']', d: nx.d, c: SHRINE.c, lv: SHR.st, f: () => evolveShrine() }
       : { t: SHRINE.n + ' — Mastery', s: 'MASTERY ' + SHR.mast + ' → ' + (SHR.mast + 1), d: '+15% damage, -4% cooldowns.', c: SHRINE.c, lv: SHR.st + SHR.mast, f: () => evolveShrine() }; }
@@ -3175,8 +3728,8 @@ function tryUlt() { if (G.state === 'play' && !G.seq && G.ult >= 0 && G.charge >
 function spawn(type        ) {
   const mult = Math.min(1.5, Math.max(1, .95 / (innerWidth / innerHeight)));
   const a = Math.random() * TAU; const d = (Math.sin(a) > 0 ? 400 : 640) * mult + rnd(0, 60); const t = TY[type];
-  const hs = (1 + G.time / 55 * .4 + Math.pow(G.time / 120, 1.4) * .5) * (1 + G.rb * .35);
-  E.push({ id: G.nid++, x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, hp: t.hp * hs, mhp: t.hp * hs, r: t.r, sp: t.sp * SLOW * Math.min(1.7, 1 + G.time / 500) * (1 + G.rb * .03), dm: t.dm * (1 + G.rb * .1), type, fl: 0, sil: 0, kx: 0, ky: 0, xp: t.xp * (1 + G.time / 400), col: t.c, oc: 0, ac: 0, sw: 0, rot: Math.random() * 6, dead: false, age: 0, pull: 0 });
+  const hs = (1 + G.time / 55 * .4 + Math.pow(G.time / 120, 1.4) * .5) * (1 + G.rb * .18);
+  E.push({ id: G.nid++, x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, hp: t.hp * hs, mhp: t.hp * hs, r: t.r, sp: t.sp * SLOW * Math.min(1.7, 1 + G.time / 500) * (1 + G.rb * .02), dm: t.dm * (1 + G.rb * .05), type, fl: 0, sil: 0, kx: 0, ky: 0, xp: t.xp * (1 + G.time / 400), col: t.c, oc: 0, ac: 0, sw: 0, rot: Math.random() * 6, dead: false, age: 0, pull: 0 });
 }
 const grid = new Map                 ();
 function enemies(dt        ) {
@@ -3193,7 +3746,7 @@ function enemies(dt        ) {
     else { e.at  -= dt * (e.sil > 0 ? .5 : 1); const pr = 1 - Math.max(0, e.at ) / e.aw ; const fxx = ctx.fx;
       fxx.gnd(e.x, e.y, reach * (.5 + .5 * pr), [2.4, .25, .15], .25 + .6 * pr, 1, pr, e.id, 0, 1.15); fxx.gnd(e.x, e.y, reach, [1.8, .12, .1], .1 + .22 * pr, 0, 0, 0, 0, 1.1);
       if (e.at  <= 0) { e.ap = 0; e.cdn = e.type === 4 ? 1.5 : 1.1; e.kx += dx / d * 170; e.ky += dy / d * 170; fxx.burst(e.x, e.r, e.y, 8, 200, .35, 9, [2.4, .5, .3], 2, .4);
-        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
+        if (d < reach && P.inv <= 0) { const dmg = e.dm * 1.2 * (e.sil > 0 ? .5 : 1) * (G.dome ? .15 : 1) * (G.aegis > 0 ? .45 : 1) * (P.arm || 1); const dd = aAbsorb(mAbsorb(shAbsorb(dAbsorb(vAbsorb(absorb(dmg)))))); P.hp -= dd; if (dd > 0) { snd.hurt(); vibe(18); V.shake = Math.max(V.shake, .25); V.ab = Math.max(V.ab, .006); fxx.burst(P.x, 14, P.y, 10, 220, .4, 9, [2.4, .3, .3], 2, .5); } } } }
     let vx = (e.ap ? 0 : dx / d * sp) + e.kx, vy = (e.ap ? 0 : dy / d * sp) + e.ky; e.kx *= Math.pow(.02, dt); e.ky *= Math.pow(.02, dt);
     // soft separation
     const cx = (e.x / 46) | 0, cy = (e.y / 46) | 0;
@@ -3216,13 +3769,13 @@ function update(dt        , rdt        ) {
     G.time += dt;
     // movement
     let ix = inp.x, iy = inp.y; const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
-    const sp = P.sp * (G.asc > 0 || C.queen > 0 || SHR.ult > 0 ? 1.4 : 1); P.vx += (ix * sp - P.vx) * Math.min(1, dt * 14); P.vy += (iy * sp - P.vy) * Math.min(1, dt * 14);
+    const sp = P.sp * (G.qn > 0 ? 1.5 : (G.asc > 0 || SHR.ult > 0 ? 1.4 : 1)); P.vx += (ix * sp - P.vx) * Math.min(1, dt * 14); P.vy += (iy * sp - P.vy) * Math.min(1, dt * 14);
     P.x += P.vx * dt; P.y += P.vy * dt; if (l > .1) P.face = Math.atan2(iy, ix);
     P.inv = Math.max(0, P.inv - dt); P.hp = Math.min(P.mhp, P.hp + P.reg * dt); G.charge = Math.min(100, G.charge + dt * 1.2);
     if (G.sandbox) { if (G.sbGod || P.hp <= 0) P.hp = P.mhp; if (G.sbGod) P.inv = 1; if (G.sbCd) { P.cd = .02; H.en = 1; } if (G.sbUlt && G.ult >= 0) G.charge = 100; const rr = Math.hypot(P.x, P.y); if (rr > 1100) { P.x *= 1100 / rr; P.y *= 1100 / rr; } }
     // spawn
     if (!G.sandbox) {
-    const rate = .6 * Math.min(16, 1.3 + G.time / 20) * (1 + G.rb * .15); G.spawnT -= dt;
+    const rate = .6 * Math.min(16, 1.3 + G.time / 20) * (1 + G.rb * .07); G.spawnT -= dt;
     const alive = E.length; let guard = 0;
     while (G.spawnT <= 0 && alive + guard < 170 && guard < 6) { guard++; G.spawnT += 1 / rate; const t = G.time; let r = Math.random(), ty = 0;
       if (t > 25 && r < .25) ty = 1; if (t > 50 && r > .88) ty = 2; if (t > 130 && r > .8 && r < .86) ty = 2; spawn(ty); }
@@ -3236,7 +3789,7 @@ function update(dt        , rdt        ) {
   }
   { const play = G.state === 'play' && dt > 0; G.fire1 = G.fb1 > 0; G.spReq = G.fb2 > 0; G.fb1 -= dt; G.fb2 -= dt; if (play && !G.auto) { if (G.mdown) G.c1 = Math.min(3, G.c1 + dt); if (G.rdown) G.c2 = Math.min(1.5, G.c2 + dt); } }
   { let ta = G.aim; if (G.auto) { const n = nearest(P.x, P.y, 650); if (n) ta = { x: n.x, y: n.y }; } G.tgt = ta; }
-  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast            ).length = 0; chargeFx(dt); tickUlts(dt);
+  updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast            ).length = 0; chargeFx(dt); tickUlts(dt);
   if (G.sandbox) { const T = performance.now() * .001; fx.gnd(0, 0, 1100, [.5, .45, 1.2], .35, 1, 1, 0, 0, .3); void T; }
   // player ground glow
   fx.gnd(P.x, P.y, 34, [.15, .4, .7], .4, 0, 0, 0, 0, 1.2);
@@ -3254,14 +3807,14 @@ function blankTick(dt        ) {
   if (G.mdown && G.c1 > .25) fuseHold(dt, ang, aim, 1);
 }
 function sbPower(id        ) {
-  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); clearUlts(); G.qn = 0;
+  resetWeapons(); resetHold(); resetClaws(); resetSword(); resetVoid(); resetSpace(); resetDust(); resetShrine(); resetMia(); resetAeth(); clearUlts(); G.qn = 0;
   if (id === 'none') { G.pal = PAL.frost; G.mainCol = 0xdfe6ff; G.tint = makeTint(PAL.frost); G.sbPow = 'none'; E.length = 0; return; }
-  const M      = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine] };
+  const M      = { claws: [takeClaws, evolveClaws, CLAW, PAL.blood], sword: [takeSword, evolveSword, SWORD, PAL.dawn], void: [takeVoid, evolveVoid, VOID, PAL.abyss], space: [takeSpace, evolveSpace, SPACE, PAL.space], dust: [takeDust, evolveDust, DUST, PAL.dust], shrine: [takeShrine, evolveShrine, SHRINE, PAL.shrine], mia: [takeMia, evolveMia, MIA, PAL.mia], aethora: [takeAeth, evolveAeth, AETH, PAL.aethora] };
   const m = M[id]; m[0](); for (let i = 0; i < 7; i++) m[1](); setMain(m[2].c, m[3]); G.sbPow = id; E.length = 0;
 }
 function sbUlt(id        ) { clearUlts(); G.ult = id; G.charge = 100; }
-function sbInfuse(id        , slot        , lv        ) { W[id] = { lv }; INF[id] = slot; }
-function sbClearInf() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; }
+function sbInfuse(id        , slot        , lv        ) { W[id] = { lv }; INF[id] = slot; syncInf(); }
+function sbClearInf() { for (const k in W) delete W[k]; for (const k in INF) delete INF[k]; syncInf(); }
 function sbSpawn(kind        ) {
   let ax = P.x + Math.cos(P.face) * 280, ay = P.y + Math.sin(P.face) * 280; const ar = Math.hypot(ax, ay); if (ar > 1000) { ax *= 1000 / ar; ay *= 1000 / ar; }
   if (kind === 'swarm') { for (let i = 0; i < 20; i++) spawn(i % 5 === 4 ? 1 : 0); return; }
@@ -3270,7 +3823,7 @@ function sbSpawn(kind        ) {
   for (let i = 0; i < n; i++) { spawn(2); const e      = E[E.length - 1]; const a = n > 1 ? i / n * TAU : 0, d = n > 1 ? 110 : 0; e.x = ax + Math.cos(a) * d; e.y = ay + Math.sin(a) * d; e.hp = e.mhp = 1e9; e.hold = 1e9; }
 }
 function sbClear() { E.length = 0; }
-function sbRefresh() { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); H.en = 1; G.charge = 100; P.hp = P.mhp; }
+function sbRefresh() { keepClaws(); keepSword(); keepVoid(); keepSpace(); keepDust(); keepShrine(); keepMia(); H.en = 1; G.charge = 100; P.hp = P.mhp; }
 function sbToggle(k        ) { G[k] = !G[k]; if (k === 'sbCd' && !G.sbCd) recalc(); return G[k]; }
 function stepFrame(rdt        ) {
   let scale = 1; if (G.state === 'play') scale = seqTick(rdt); else if (G.state !== 'menu') scale = 0; else scale = .6;
@@ -3289,7 +3842,7 @@ const { G } = __m.core;
 const { UD } = __m.ults;
 const { WD, sbPower, sbUlt, sbInfuse, sbClearInf, sbSpawn, sbClear, sbRefresh, sbToggle } = __m.game;
 
-const POW                     = [['none', 'Blank (no attacks, test infusions only)'], ['claws', 'Claws of Anguish'], ['sword', 'Esperanza'], ['void', 'Void Sovereign'], ['space', 'Space Law'], ['dust', 'Dust Release'], ['shrine', 'Cursed Blood Shrine']];
+const POW                     = [['none', 'Blank (no attacks, test infusions only)'], ['claws', 'Claws of Anguish'], ['sword', 'Esperanza'], ['void', 'Void Sovereign'], ['space', 'Space Law'], ['dust', 'Dust Release'], ['shrine', 'Cursed Blood Shrine'], ['mia', 'Mia, the Cosmic Enchantress'], ['aethora', 'Aethora, Soul Manipulation']];
 let box                     = null, selInf = 'chain', selSlot = 1, selLv = 3, lastT = 0, lastD = 0, dps = 0, timer      = 0;
 
 const CSS = `#sb{position:fixed;left:8px;top:8px;width:236px;max-height:calc(100vh - 16px);overflow:auto;z-index:30;background:rgba(8,8,12,.92);border:1px solid rgba(201,168,92,.45);font:12px Georgia,serif;color:#e8e0cc;padding:8px 10px;pointer-events:auto;user-select:none}
@@ -3345,7 +3898,9 @@ const { H } = __m.holds;
 const { SP, spaceSlots } = __m.space;
 const { D, dustSlots } = __m.dust;
 const { SHR, shrineSlots } = __m.shrine;
-const { P, G, V, ctx, rnd, E } = __m.core;
+const { MI, miaSlots } = __m.mia;
+const { AE, aethSlots } = __m.aethora;
+const { P, G, V, ctx, rnd, E, rbReq } = __m.core;
 const { openSandbox } = __m.sandbox;
 const { update, stepFrame, hudData, newRun, newSandbox, rebirth, tryUlt, inp, recalc, WD, W, PD } = __m.game;
 const { resetWeapons, strikePillar } = __m.weapons;
@@ -3366,7 +3921,7 @@ ui.on.resume = () => { ui.hide(); G.state = G.prev || 'play'; };
 function pause() { if (G.state === 'play') { G.prev = 'play'; G.state = 'pause'; ui.pause(); } }
 document.getElementById('pz') .onclick = pause;
 document.getElementById('ult') .addEventListener('pointerdown', (e) => { e.stopPropagation(); tryUlt(); });
-document.getElementById('rb') .addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.state === 'play' && P.lv >= 30 + 10 * G.rb) rebirth(); });
+document.getElementById('rb') .addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.state === 'play' && P.lv >= rbReq()) rebirth(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 // ---- input
 const keys                          = {}; let joyId = -1, jx = 0, jy = 0, jox = 0, joy0 = 0; let jvx = 0, jvy = 0;
@@ -3396,7 +3951,7 @@ function loop(now        ) {
   fx.begin(); update(dt, rdt); updateVisuals(rdt, rt); fx.end(rt); render();
   hudT -= rdt; if (hudT <= 0) { hudT = .1; const d      = hudData(); d.ultC = G.ult >= 0 ? hex6((UD.find(u => u.id === G.ult) || UD[0]).c) : '#c9a85c';
     const col = hex6(G.mainCol || 0xffffff); const chip = (k        , n        , cd        , max        , on         ) => on ? `<span class="wi" style="--f:${max ? Math.min(1, cd / max).toFixed(2) : 0};color:${cd > 0 ? '#7a7f90' : col};border-color:${cd > 0 ? '#3a3f50' : col}"><b>${k}</b> ${n.toUpperCase()}${cd > 0 ? ' ' + cd.toFixed(1) : ''}</span>` : '';
-    const sl        = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : [];
+    const sl        = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : [];
     const im = infMap(); d.wl = sl.map(x => chip(x.k, x.n + (im[x.k] ? ' ✦' + im[x.k] : ''), x.cd, x.max, x.on)).join('');
     if (sl.length) d.wl += `<span class="wi wt" style="color:${H.en < .25 ? '#ff6a6a' : col};border-color:${H.en < .25 ? '#ff6a6a' : col}">HOLD LMB · FOCUS ${Math.round(H.en * 100)}%</span>`;
     if (G.qn > 0) d.wl += '<span class="wi wt" style="color:#ff3a4a;border-color:#ff3a4a">QUEEN ' + G.qn.toFixed(0) + '</span>';

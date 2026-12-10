@@ -18,9 +18,9 @@ export const cm1 = () => (G.fire1 ? G.cm1 : 1);
 export const SPF = .4;
 export const cm2 = () => (G.spReq ? G.cm2 : 1) * SPF;
 export const sz = (m: number) => 1 + (m - 1) * .4;
-export const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .5 : 1);
+export const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .4 : 1);
 export const needFor = (lv: number) => Math.floor(12 + lv * 9 + Math.pow(lv, 1.8));
-export const rbReq = () => 30;   // every run needs level 30 to rebirth (the rebirth count no longer raises it)
+export const rbReq = () => (G.rbRun > 0 ? 30 : 20);   // the first rebirth of a run needs level 20, later ones 30 (G.rbRun resets each new run)
 export const rbMul = () => 1 + .25 * G.rb;
 
 export function nearest(x: number, y: number, max = 1e9, skip?: (e: Enemy) => boolean): Enemy | null {
@@ -47,7 +47,7 @@ export function kill(e: Enemy, silent = false) {
 }
 export function hurt(e: Enemy, d: number, fx_: number, fy_: number, kb = 40) {
   if (e.dead || (e as any).ghost) return false;
-  const crit = Math.random() < P.crit; d *= P.pow * (crit ? 2 : 1) * (G.qn > 0 ? 1.5 : 1) * (G.over > 0 ? 1.3 : 1); if (e.curse && e.curse > 0) d *= 1.25;
+  const crit = Math.random() < P.crit; d *= P.pow * (crit ? 2 : 1) * (G.qn > 0 ? 2 : 1) * (G.over > 0 ? 1.3 : 1) * (G.infDmg || 1); if (e.curse && e.curse > 0) d *= 1.25;
   e.hp -= d; e.fl = 1; if (G.sandbox) G.dmgT = (G.dmgT || 0) + d;
   const a = Math.atan2(e.y - fy_, e.x - fx_); const kk = kb / (e.type === 4 ? 8 : e.type === 3 ? 3 : e.type === 2 ? 2 : 1);
   e.kx += Math.cos(a) * kk; e.ky += Math.sin(a) * kk;

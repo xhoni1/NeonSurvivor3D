@@ -2,10 +2,18 @@ import { G } from './core';
 const $ = (id: string) => document.getElementById(id)!;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
+  { v: '0.31', d: '10 Dec', items: [
+    ['FIXED', 'Esperanza, Space Law, Void Sovereign and Dust Release colours are less white: icy blue, violet, blue and amber instead of near-white.'],
+    ['FIXED', 'Mixed infusions no longer blow the screen out: each infusion draws dimmer the more you carry, and very bright stacked effects now roll off smoothly.'],
+    ['CHANGED', 'Infusions now stack damage: every infusion level adds +18% to all your damage, on top of their effects.'],
+    ['NEW', 'Power: Aethora, Soul Manipulation (Soul Grasp, Spirit Bind with a charged Soul Harvest, Life Drain, Soul Shield, Soul Walk, Restless Legion, Hourglass Stasis, Wailing Banshee, Reaping, and the Midnight ultimate).'],
+    ['NEW', 'Power: Mia, the Cosmic Enchantress with 9 techniques: Void Orb, Black Hole, Constellation Lance, Void Illusions, Dimensional Step (dash), Energy Absorption (block), Void Dragon, Shadow Phoenix, Star Devourer, and the Beyond All ultimate.'],
+  ] },
   { v: '0.30', d: '10 Dec', items: [
     ['NEW', 'Power: Cursed Blood Shrine (9 techniques, Black Flash, Shrine cuts).'],
     ['NEW', 'Ultimate: Malevolent Shrine (domain, endless cuts, cross-cut finish).'],
-    ['CHANGED', 'Rebirth always needs level 30 (no longer +10 per rebirth).'],
+    ['CHANGED', 'Queen of Anguish reworked: 14s reign, coronation nova, wing lashes, orbiting blades, impaling spikes, 2x damage, finale. Speed bonus fixed.'],
+    ['CHANGED', 'First rebirth of a run needs level 20, later ones 30. Enemies scale much less after rebirths (HP +18%, damage +5%, spawns +7% each).'],
     ['FIXED', 'Shrine Black Flash lunge no longer stops at the first enemy; it travels to your cursor.'],
     ['CHANGED', 'Every rebirth grants one infusion (no slot unlocking, none on level-ups); it mixes into both LMB and RMB automatically.'],
     ['CHANGED', 'Dash and block are unlocked from the start; block is now on E (RMB is mouse only).'],

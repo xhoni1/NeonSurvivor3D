@@ -6,7 +6,9 @@ import { H } from './holds';
 import { SP, spaceSlots } from './space';
 import { D, dustSlots } from './dust';
 import { SHR, shrineSlots } from './shrine';
-import { P, G, V, ctx, rnd, E } from './core';
+import { MI, miaSlots } from './mia';
+import { AE, aethSlots } from './aethora';
+import { P, G, V, ctx, rnd, E, rbReq } from './core';
 import { openSandbox } from './sandbox';
 import { update, stepFrame, hudData, newRun, newSandbox, rebirth, tryUlt, inp, recalc, WD, W, PD } from './game';
 import { resetWeapons, strikePillar } from './weapons';
@@ -27,7 +29,7 @@ ui.on.resume = () => { ui.hide(); G.state = G.prev || 'play'; };
 function pause() { if (G.state === 'play') { G.prev = 'play'; G.state = 'pause'; ui.pause(); } }
 document.getElementById('pz')!.onclick = pause;
 document.getElementById('ult')!.addEventListener('pointerdown', (e) => { e.stopPropagation(); tryUlt(); });
-document.getElementById('rb')!.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.state === 'play' && P.lv >= 30 + 10 * G.rb) rebirth(); });
+document.getElementById('rb')!.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (G.state === 'play' && P.lv >= rbReq()) rebirth(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 // ---- input
 const keys: Record<string, boolean> = {}; let joyId = -1, jx = 0, jy = 0, jox = 0, joy0 = 0; let jvx = 0, jvy = 0;
@@ -57,7 +59,7 @@ function loop(now: number) {
   fx.begin(); update(dt, rdt); updateVisuals(rdt, rt); fx.end(rt); render();
   hudT -= rdt; if (hudT <= 0) { hudT = .1; const d: any = hudData(); d.ultC = G.ult >= 0 ? hex6((UD.find(u => u.id === G.ult) || UD[0]).c) : '#c9a85c';
     const col = hex6(G.mainCol || 0xffffff); const chip = (k: string, n: string, cd: number, max: number, on: boolean) => on ? `<span class="wi" style="--f:${max ? Math.min(1, cd / max).toFixed(2) : 0};color:${cd > 0 ? '#7a7f90' : col};border-color:${cd > 0 ? '#3a3f50' : col}"><b>${k}</b> ${n.toUpperCase()}${cd > 0 ? ' ' + cd.toFixed(1) : ''}</span>` : '';
-    const sl: any[] = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : [];
+    const sl: any[] = C.on ? clawsSlots() : S.on ? swordSlots() : AB.on ? voidSlots() : SP.on ? spaceSlots() : D.on ? dustSlots() : SHR.on ? shrineSlots() : MI.on ? miaSlots() : AE.on ? aethSlots() : [];
     const im = infMap(); d.wl = sl.map(x => chip(x.k, x.n + (im[x.k] ? ' ✦' + im[x.k] : ''), x.cd, x.max, x.on)).join('');
     if (sl.length) d.wl += `<span class="wi wt" style="color:${H.en < .25 ? '#ff6a6a' : col};border-color:${H.en < .25 ? '#ff6a6a' : col}">HOLD LMB · FOCUS ${Math.round(H.en * 100)}%</span>`;
     if (G.qn > 0) d.wl += '<span class="wi wt" style="color:#ff3a4a;border-color:#ff3a4a">QUEEN ' + G.qn.toFixed(0) + '</span>';

@@ -8,6 +8,8 @@ import { startVoidUlt } from './abyss';
 import { startSpaceUlt } from './space';
 import { startDustUlt } from './dust';
 import { startShrineUlt } from './shrine';
+import { startMiaUlt } from './mia';
+import { startAethUlt } from './aethora';
 import { lensPulse } from './vfx';
 
 export const UD = [
@@ -15,12 +17,14 @@ export const UD = [
   { id: 1, n: 'Orbital Strike', c: 0xffffff, d: 'A barrage of light pillars rains on the battlefield.' },
   { id: 2, n: 'Void Collapse', c: 0xa05bff, d: 'A black hole drags everything in, then collapses in a blast.' },
   { id: 3, n: 'Celestial Ascension', c: 0xe9e1ff, d: 'Grow wings, become invulnerable and rain pillars of light.' },
+  { id: 12, n: 'Midnight', c: 0x20e070, d: 'A clock the size of the sky opens above you. It tolls every 1.2s, tearing the souls from every enemy nearby, ghost thralls rise to fight for you, you regenerate, and at the twelfth stroke every soul is ripped out at once.' },
+  { id: 11, n: 'Beyond All', c: 0xd01a4a, d: 'An eclipse opens above you. For 10s dark meteors fall on your enemies, void dragons sweep out from you every few seconds, a shadow phoenix dives at the halfway point, you regenerate, and it ends in a cosmic collapse.' },
   { id: 10, n: 'Malevolent Shrine', c: 0xe0143c, d: 'Your domain opens: a black shrine field with pillars at its rim. For 8s everything inside is cut apart without pause, Black Flashes hit the nearest enemy, and you heal and move faster. It ends in a huge cross-cut.' },
   { id: 9, n: 'Jinton: Genesis Annihilation', c: 0xffc94a, d: 'A vast cube of dust closes around the field, holds everything, then erases all matter inside.' },
   { id: 8, n: 'Ultimate Space Law', c: 0xb8a8ff, d: 'Space itself is rewritten: every enemy is frozen in a grid, then folded into one point and crushed.' },
   { id: 7, n: 'Void Eclipse', c: 0x6fa8ff, d: 'An eclipse swallows the arena: enemies crawl, void spears rain down, then everything collapses.' },
   { id: 6, n: 'The Sword That Never Was', c: 0xdfe6ff, d: 'A colossal blade of dawn falls from the sky: a screen-wide blast, then a beacon that slows everything.', },
-  { id: 5, n: 'Queen of Anguish', c: 0xff2a3a, d: 'Absolute form: blood wings, claws twice as fast and +50% damage, regen, +40% speed.', },
+  { id: 5, n: 'Queen of Anguish', c: 0xff2a3a, d: 'Coronation: a blood nova hurls everything back. For 14s you reign, invulnerable and +50% speed: 2x damage, cooldowns cut by 60%, wing lashes at the nearest enemy, six orbiting blood blades, impaling spikes under 6 enemies every 2s, 4% HP regen per second. It ends in a huge collapse.', },
   { id: 4, n: 'Faded: Global Erasure', c: 0xd13bff, d: 'A reality-break sphere erases everything on screen.' },
 ];
 interface UFx { t: number; dur: number; f: (dt: number, u: UFx) => void; d?: any }
@@ -100,6 +104,10 @@ function castUlt(k: number) {
     startDustUlt();
   } else if (k === 10) {
     startShrineUlt();
+  } else if (k === 11) {
+    startMiaUlt();
+  } else if (k === 12) {
+    startAethUlt();
   } else {
     let done = false; list.push({ t: 0, dur: 2.2, f: (dt, u) => { const t = u.t; const e = 1 - Math.pow(1 - Math.min(1, t / 1.15), 3); const R = e * 820; const a = t < 1.3 ? 1 : Math.max(0, 1 - (t - 1.3) / .9);
       V.gl = Math.max(V.gl, 1 * a); V.ab = Math.max(V.ab, .008 * a);

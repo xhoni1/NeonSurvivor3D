@@ -77,13 +77,41 @@ function dash() {
 function prison() { use(8); PR.push({ x: AP.x, y: AP.y, R: 150, t: 0, dur: 2.6, d: bd() * 5, tk: 0, s: Math.random() * 9 }); snd.boom(); }
 function curse() { use(9); pay(.04); const R = 500; for (const e of E) { if (e.dead) continue; if ((e.x - P.x) ** 2 + (e.y - P.y) ** 2 < R * R) e.curse = 6; } NV.push({ x: P.x, y: P.y, R, t: 0, dur: .6, s: 7 }); impact(P.x, P.y, .06, pal); snd.boom(); }
 
-export function startQueen() { G.qn = 12; V.flash = 1; V.shake = 1; impact(P.x, P.y, .12, pal); P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); snd.boom(); }
+const QD = 14;   // Queen of Anguish lasts 14s
+const Q: any = { wt: 0, et: 0, at: 0, sw: [], ex: [] };
+function queenNova(R: number, mul: number) {
+  for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, bd() * mul, P.x, P.y, 420, true); }
+  NV.push({ x: P.x, y: P.y, R, t: 0, dur: .7, s: 4 }); addShock(P.x, P.y, 10, R * 2, 1.3, .6); lensPulse(P.x, P.y, R * 1.6, 1, .7, true); shellFx(P.x, P.y, R * .8, pal, 1.4, 2); gush(P.x, P.y, pal, 50, 460); splat(P.x, P.y, R * .8, pal); V.shake = 1; snd.boom();
+}
+/** Coronation: a blood nova throws everything back, then for 14s you reign: wing lashes, blood blades, impaling spikes, blood rain, 2x damage, fast cooldowns, invulnerable */
+export function startQueen() { G.qn = QD; Q.wt = .3; Q.et = 1; Q.at = 0; Q.sw.length = Q.ex.length = 0; V.flash = 1; impact(P.x, P.y, .12, pal); P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); queenNova(560, 9); }
 export const clawsSlots = () => STAGES.map((s, i) => ({ k: String(i + 1), n: s.s, cd: Math.max(0, C.cd[i + 1]), max: C.mx[i + 1] || 1, on: C.st >= i + 1 || FREE.includes(i + 1) }));
 
 export function tickClaws(dt: number) {
   tickStains(dt);
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001;
-  if (G.qn > 0) { if (play) { G.qn -= dt; P.inv = Math.max(P.inv, .05); heal(P.mhp * .03 * dt); } wings(P.x, P.y, Math.min(1, G.qn * 2, (12 - G.qn) * 3), T, pal); if (G.qn <= 0) G.qn = 0; }
+  if (G.qn > 0) {
+    const env = Math.min(1, G.qn * 2, (QD - G.qn) * 3);
+    if (play) { G.qn -= dt; P.inv = Math.max(P.inv, .05); heal(P.mhp * .04 * dt);
+      Q.at -= dt; if (Q.at <= 0) { Q.at = .2; for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (150 + e.r) ** 2) hit(e, bd() * .9, P.x, P.y, 140, true); } }   // blood blades shred whatever is close
+      Q.wt -= dt; if (Q.wt <= 0) { Q.wt = .55; const tg = nearest(P.x, P.y, 420); if (tg) { const a0 = Math.atan2(tg.y - P.y, tg.x - P.x); Q.sw.push({ a: a0, t: 0 });   // wing lash toward the nearest enemy
+          for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > (360 + e.r) ** 2) continue; let da = Math.atan2(dy, dx) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < .85) { hit(e, bd() * 3.4, P.x, P.y, 300, true); heal(P.mhp * .004); } }
+          addShock(P.x, P.y, 10, 520, .7, .35); V.shake = Math.max(V.shake, .3); } }
+      Q.et -= dt; if (Q.et <= 0) { Q.et = 2.2; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 560 * 560).sort(() => Math.random() - .5).slice(0, 6); for (const e of tg) Q.ex.push({ x: e.x, y: e.y, t: 0, done: false, s: Math.random() * 9 }); }   // impaling spikes
+    }
+    wings(P.x, P.y, env * 1.2, T, pal);
+    fx.gnd(P.x, P.y, 190, pal.mid, .32 * env, 0, 0, 0, 0, .7); fx.gnd(P.x, P.y, 150, pal.core, .5 * env, 1, .2, 0, 0, 1.2); sigil(P.x, P.y, 140, pal, .45 * env, 7, T * .5); fx.lit(P.x, P.y, 320, pal.core, .5 * env);
+    { const halo: number[] = []; for (let j = 0; j <= 28; j++) { const an = j / 28 * TAU + T * 1.4; halo.push(P.x + Math.cos(an) * 34, 98, P.y + Math.sin(an) * 34 * .9); } fx.rib(halo, 16, 16, pal.mid, .5 * env, 0, 0); fx.rib(halo, 4, 4, pal.hot, env, 8, 0); }   // crown of light
+    for (let k = 0; k < 6; k++) { const an = T * 3.2 + k / 6 * TAU; lance(P.x + Math.cos(an) * 112, P.y + Math.sin(an) * 112, an + Math.PI / 2, 84, pal, env); }   // six orbiting blood blades
+    for (let k = 0; k < 2; k++) fx.p(P.x + rnd(-440, 440), 330, P.y + rnd(-320, 320), rnd(-15, 15), -300, rnd(-15, 15), 1.1, 7, pal.core, 2, .3, -220, env);   // blood rain
+    for (let i = Q.sw.length - 1; i >= 0; i--) { const w = Q.sw[i]; if (play) w.t += dt; const k = Math.min(1, w.t / .18); crescent(P.x, P.y, w.a, 360 * (.6 + .4 * k), 1.7, k, pal, 36, 1 - Math.max(0, (w.t - .18) / .22)); if (w.t >= .4) Q.sw.splice(i, 1); }
+    for (let i = Q.ex.length - 1; i >= 0; i--) { const x = Q.ex[i]; if (play) x.t += dt;
+      if (x.t < .4) { fx.gnd(x.x, x.y, 70 - 30 * (x.t / .4), pal.core, .9, 1, x.t, 0, 0, 1.3); fx.gnd(x.x, x.y, 50, [0, 0, 0], .5, 3, x.t, x.s, 0, .7); }
+      else { if (play && !x.done) { x.done = true; for (const e of E) { if (e.dead) continue; if ((e.x - x.x) ** 2 + (e.y - x.y) ** 2 < (95 + e.r) ** 2) hit(e, bd() * 7, x.x, x.y, 260, true); } NV.push({ x: x.x, y: x.y, R: 120, t: 0, dur: .45, s: 1 }); addShock(x.x, x.y, 8, 380, .7, .4); gush(x.x, x.y, pal, 18, 320); V.shake = Math.max(V.shake, .3); heal(P.mhp * .006); }
+        spikes(x.x, x.y, 70, 8, Math.min(1, (x.t - .4) / .18), pal, x.s, 190, false, 1 - Math.max(0, (x.t - .55) / .5)); }
+      if (x.t >= 1.1) Q.ex.splice(i, 1); }
+    if (G.qn <= 0) { G.qn = 0; Q.sw.length = Q.ex.length = 0; if (play) queenNova(640, 14); }   // the reign ends in a collapse
+  }
   if (C.on) {
     if (!G.aim) G.aim = { x: P.x, y: P.y };
     let aim = G.tgt || G.aim;

@@ -1,6 +1,6 @@
 // Reusable, palette-driven VFX primitives. Every function takes a Pal, so the same
 // shapes (crescent, lance, spikes, dome, wings...) can be re-coloured for any power.
-import { ctx, TAU, V, G } from './core';
+import { ctx, TAU, V, G, rnd } from './core';
 
 export type Pal = { core: number[]; mid: number[]; hot: number[] };
 export const PAL: Record<string, Pal> = {
@@ -8,10 +8,12 @@ export const PAL: Record<string, Pal> = {
   void: { core: [1.7, .5, 2.7], mid: [.9, .25, 1.6], hot: [2.4, 1.6, 2.8] },
   frost: { core: [.4, 1.5, 2.7], mid: [.2, .8, 1.6], hot: [1.8, 2.4, 2.8] },
   gold: { core: [2.7, 1.6, .3], mid: [1.5, .8, .1], hot: [2.8, 2.4, 1.4] },
-  dawn: { core: [2.6, 2.8, 3.1], mid: [.9, 1.0, 1.5], hot: [3, 3, 3.2] },
-  abyss: { core: [1.3, 1.9, 3.2], mid: [.25, .4, 1.15], hot: [2.6, 2.8, 3.3] },
-  space: { core: [1.9, 1.7, 3.3], mid: [.5, .4, 1.25], hot: [2.8, 2.8, 3.4] },
-  dust: { core: [2.8, 2, .5], mid: [1.2, .75, .1], hot: [3.3, 3, 1.7] },
+  dawn: { core: [1.3, 1.9, 3.0], mid: [.45, .7, 1.4], hot: [2.0, 2.4, 3.0] },
+  abyss: { core: [1.3, 1.9, 3.2], mid: [.25, .4, 1.15], hot: [1.9, 2.3, 3.1] },
+  space: { core: [1.3, .9, 2.9], mid: [.4, .25, 1.2], hot: [2.0, 1.8, 3.0] },
+  dust: { core: [2.8, 2, .5], mid: [1.2, .75, .1], hot: [2.6, 2.2, 1.1] },
+  aethora: { core: [.2, 2.2, .55], mid: [.03, .7, .2], hot: [3.0, 2.4, .8] },
+  mia: { core: [2.0, .06, .3], mid: [.7, .01, .17], hot: [3.0, 2.0, 1.05] },
   shrine: { core: [2.3, .02, .1], mid: [.8, 0, .07], hot: [2.6, .5, .38] },
   toxic: { core: [.4, 2.6, .5], mid: [.2, 1.5, .3], hot: [1.8, 2.8, 1.4] },
 };
@@ -106,6 +108,58 @@ export function tickSlashes(dt: number) {
     if (open > .03) { f.rib(ln(g * .55, 6), 2.4, 2.4, pal.core, .95 * open * fade, 0, 1.3); f.rib(ln(-g * .55, 6), 2.4, 2.4, pal.core, .95 * open * fade, 0, 1.3); } // glowing lips
     const hot = Math.max(0, 1 - s.t / .15);
     if (hot > 0) { f.rib(ln(0, 22), 7 * hot + 1, 1, [3, 2.6, 2.4], hot, 5, 1); f.rib(ln(0, 22), 26 * hot + 4, 26 * hot + 4, pal.mid, .55 * hot, 0, 1.3); } // white-hot flash line
+  }
+}
+
+/** Constellation: star points joined by thin twinkling gold threads. pts = flat [x,y,z,...]; closed joins the last point back to the first. */
+export function constellation(pts: number[], pal: Pal, a = 1, t = 0, closed = false) {
+  const f = fx(), n = pts.length / 3 | 0; if (n < 1) return;
+  for (let i = 0; i < n; i++) { const tw = .65 + .35 * Math.sin(t * 6 + i * 2.3); f.p(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 0, 0, 0, .1, 30 * tw, pal.hot, 4, 0, 0, a); f.p(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 0, 0, 0, .1, 10 * tw, [3, 3, 3], 0, 0, 0, a); }
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) { const j = (i + 1) % n, seg = [pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]]; f.rib(seg, 8, 8, pal.mid, .3 * a, 0, 0); f.rib(seg, 2.2, 2.2, pal.hot, .75 * a, 0, 0); }
+}
+/** Accretion disc around a black disc: slanted glowing rings (bright on one side), spiral arms, a hot photon ring, gravity lens and stars streaking inward. */
+export function accretion(x: number, y: number, R: number, pal: Pal, a = 1, t = 0) {
+  const f = fx(); lens(x, y, R * 1.8, .8 * a);
+  f.gnd(x, y, R * 1.6, pal.mid, .26 * a, 0, 0, 0, 0, .8); f.gnd(x, y, R * .84, [0, 0, 0], .98 * a, 3, 0, 1, 0, 1.2);
+  const cols = [pal.hot, [pal.hot[0] * .8, pal.hot[1] * .55, pal.hot[2] * .35], pal.core, pal.mid];
+  for (let r = 0; r < 4; r++) { const rr = R * (1.08 + r * .24); for (let h = 0; h < 2; h++) { const pts: number[] = []; for (let j = 0; j <= 20; j++) { const an = (h * 20 + j) / 40 * TAU; pts.push(x + Math.cos(an) * rr, 15 + r, y + Math.sin(an) * rr * .62); }
+    f.rib(pts, 9 - r * 1.6, 9 - r * 1.6, cols[r], (h ? .35 : 1) * a * (1 - r * .12), 0, .6); } }
+  for (let k = 0; k < 3; k++) { const pts: number[] = []; for (let j = 0; j <= 14; j++) { const u = j / 14, an = k / 3 * TAU + t * 1.3 + u * 2.4, rr = R * (2.5 - 1.55 * u); pts.push(x + Math.cos(an) * rr, 13, y + Math.sin(an) * rr * .62); } f.rib(pts, 3, 9, pal.core, .5 * a, 0, 0); }
+  const ph: number[] = []; for (let j = 0; j <= 36; j++) { const an = j / 36 * TAU; ph.push(x + Math.cos(an) * R * .9, 17, y + Math.sin(an) * R * .9 * .98); } f.rib(ph, 3, 3, pal.hot, .9 * a, 0, 0);
+  for (let i = 0; i < 3; i++) { const an = Math.random() * TAU, rr = R * (1.8 + Math.random() * .8); f.p(x + Math.cos(an) * rr, 12, y + Math.sin(an) * rr * .7, -Math.cos(an) * 190 - Math.sin(an) * 170, 0, -Math.sin(an) * 190 * .7 + Math.cos(an) * 170, .55, 7, pal.hot, 2, 1, 0, a); }
+}
+
+/** A ghost: hooded silhouette with a black body and green edge, hollow gold eyes, reaching arms and a tail of wisps. hd = heading, h = head height. */
+export function ghost(x: number, y: number, h: number, hd: number, env: number, t: number, pal: Pal, sc = 1) {
+  const f = fx(), fc = Math.cos(hd), fs = Math.sin(hd), pc = -fs, ps = fc, body: number[] = [];
+  for (let j = 0; j <= 7; j++) { const u = j / 7, sw = Math.sin(t * 4 + u * 5) * 11 * u * sc; body.push(x - fc * u * 70 * sc + pc * sw, h * (1 - u * .86), y - fs * u * 70 * sc + ps * sw); }
+  f.rib(body, 56 * sc, 4, pal.mid, .4 * env, 0, 0); f.rib(body, 36 * sc, 2, [0, 0, 0], .95 * env, 4, 0); f.rib(body, 6 * sc, 1, pal.core, .75 * env, 0, 0);
+  for (let sd = -1; sd <= 1; sd += 2) { const arm: number[] = []; for (let j = 0; j <= 4; j++) { const u = j / 4; arm.push(x + fc * (u * 40 * sc) + pc * sd * (12 + u * 20) * sc, h - 12 * sc - u * 8 * sc + Math.sin(t * 5 + u * 3 + sd) * 4 * sc, y + fs * (u * 40 * sc) + ps * sd * (12 + u * 20) * sc); }
+    f.rib(arm, 11 * sc, 2, [0, 0, 0], .93 * env, 4, 0); f.rib(arm, 4 * sc, 1, pal.core, .7 * env, 0, 0); }
+  for (let sd = -1; sd <= 1; sd += 2) f.p(x + fc * 12 * sc + pc * sd * 7 * sc, h + 4 * sc, y + fs * 12 * sc + ps * sd * 7 * sc, 0, 0, 0, .1, 15 * sc, pal.hot, 4, 0, 0, env);
+  f.p(x, h * .6, y, 0, 0, 0, .1, 90 * sc, pal.core, 0, 0, 0, .3 * env); if (Math.random() < .5) f.p(x - fc * 40 * sc + rnd(-12, 12), rnd(4, h), y - fs * 40 * sc + rnd(-12, 12), -fc * 30, rnd(10, 40), -fs * 30, .7, 7 * sc, pal.core, 0, 1.2, 0, env);
+}
+/** A gold clock laid on the ground: ticks, two rings, sweeping hands (ang = minute hand), green glow. */
+export function clockFace(x: number, y: number, R: number, pal: Pal, a = 1, t = 0, ang = 0) {
+  const f = fx(); f.gnd(x, y, R * 1.3, pal.mid, .28 * a, 0, 0, 0, 0, .6); f.gnd(x, y, R, [0, 0, 0], .55 * a, 3, t * .05, 3, 0, .7); f.gnd(x, y, R * 1.02, pal.core, .65 * a, 1, .3, 0, 0, 1.1);
+  for (const [rr, w] of [[1.04, 4], [.9, 2]] as number[][]) { const pts: number[] = []; for (let j = 0; j <= 44; j++) { const an = j / 44 * TAU; pts.push(x + Math.cos(an) * R * rr, 5, y + Math.sin(an) * R * rr); } f.rib(pts, w, w, pal.hot, .9 * a, 0, 0); }
+  for (let i = 0; i < 12; i++) { const an = i / 12 * TAU - Math.PI / 2, big = i % 3 === 0, r0 = R * (big ? .74 : .84), r1 = R * (big ? 1.0 : .96); f.rib([x + Math.cos(an) * r0, 6, y + Math.sin(an) * r0, x + Math.cos(an) * r1, 6, y + Math.sin(an) * r1], big ? 5 : 2.4, big ? 5 : 2.4, pal.hot, a, 0, 0); }
+  const hand = (an: number, L: number, w: number, c: number[]) => { const q = [x, 7, y, x + Math.cos(an) * L * .5, 7, y + Math.sin(an) * L * .5, x + Math.cos(an) * L, 7, y + Math.sin(an) * L]; f.rib(q, w * 2.6, w * .8, pal.mid, .45 * a, 0, 0); f.rib(q, w, w * .3, c, a, 0, 0); };
+  hand(ang - Math.PI / 2, R * .82, 3.6, pal.hot); hand(ang / 12 - Math.PI / 2, R * .5, 6, pal.core); hand(ang * 9 - Math.PI / 2, R * .9, 1.5, [1, 3, 1.2]);
+  f.p(x, 12, y, 0, 0, 0, .1, 34, pal.hot, 4, 0, 0, a); sigil(x, y, R * .62, pal, .3 * a, 6, -t * .2);
+}
+/** Soul wisps: green flames torn out of enemies that curl through the air back to the caster. tickWisps returns the healing (fraction of max HP) delivered this frame. */
+const wisps: any[] = [];
+export function soulWisp(x: number, y: number, heal = 0) { if (wisps.length < 70) wisps.push({ x0: x, y0: y, t: 0, dur: .55 + Math.random() * .25, heal, s: Math.random() * 6.28 }); }
+export function clearWisps() { wisps.length = 0; }
+export function tickWisps(dt: number, tx: number, ty: number): number {
+  const f = fx(), pal = PAL.aethora; let heal = 0;
+  for (let i = wisps.length - 1; i >= 0; i--) {
+    const w = wisps[i]; w.t += dt; const u = w.t / w.dur; if (u >= 1) { heal += w.heal; f.p(tx, 30, ty, 0, 0, 0, .25, 46, pal.hot, 4, 0, 0, .8); wisps.splice(i, 1); continue; }
+    const pt = (uu: number) => { const e = uu * uu * (3 - 2 * uu), dx = tx - w.x0, dy = ty - w.y0, L = Math.hypot(dx, dy) || 1, cur = Math.sin(uu * Math.PI) * 80 * Math.cos(w.s); return [w.x0 + dx * e - dy / L * cur, 22 + Math.sin(uu * Math.PI) * 70, w.y0 + dy * e + dx / L * cur]; };
+    const tr: number[] = []; for (let k = 6; k >= 0; k--) { const q = pt(Math.max(0, u - k * .045)); tr.push(q[0], q[1], q[2]); }
+    f.rib(tr, 1, 13, pal.mid, .55, 0, 0); f.rib(tr, 1, 6, pal.core, .9, 0, 0); const h = pt(u); f.p(h[0], h[1], h[2], 0, 0, 0, .1, 26, pal.hot, 0, 0, 0, 1); f.p(h[0], h[1] + 4, h[2], 0, 0, 0, .1, 12, [3, 3, 3], 0, 0, 0, 1);
   }
 }
 

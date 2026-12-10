@@ -4,7 +4,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, nearest } from './core';
 import { addShock } from './scene';
 import { snd } from './audio';
 import { fuseHold } from './fuse';
-import { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash } from './vfx';
+import { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash, constellation, clockFace, soulWisp } from './vfx';
 
 export const H: any = { en: 1, delay: 0, on: 0, act: false, mult: 1, tk: 0, vol: [] as any[], vt: 0, sing: null as any };
 export function resetHold() { H.en = 1; H.delay = 0; H.on = 0; H.act = false; H.tk = 0; H.vt = 0; H.vol.length = 0; H.sing = null; }
@@ -99,6 +99,23 @@ function holdIn(kind: string, dt: number, pal: any, ang: number, base: number, a
     for (const e of tg) { const rr = e.r + 14 + 3 * Math.sin(T * 14); fx.gnd(e.x, e.y, rr, pal.core, .6, 1, .3, 0, T * 2, 1.2);      // lock-on ring
       if (tick) { const a0 = Math.random() * Math.PI, L = 150 + e.r * 2.6; slash(e.x, e.y, a0, L, .9); slash(e.x, e.y, a0 + 1.15, L * .8, .8); hurt(e, base * .4 * m, P.x, P.y, 10); fx.burst(e.x, e.r, e.y, 4, 190, .32, 7, pal.hot, 2, .5); } }
     if (!tg.length && tick && Math.random() < .6) { const q = Math.random() * TAU, rd = Math.random() * Rr * .8; slash(aim.x + Math.cos(q) * rd, aim.y + Math.sin(q) * rd, Math.random() * Math.PI, 130, .7); }
+  } else if (kind === 'mia' && H.act) { // Telekinesis: five dark orbs circle the cursor, joined into a gold pentagram; whatever is inside is dragged in and ground down
+    if (tick) H.tk = .12; const R0 = 92, op: number[] = [];
+    fx.gnd(aim.x, aim.y, R0 * 1.9, pal.mid, .2 * m, 0, 0, 0, 0, .7); fx.gnd(aim.x, aim.y, R0 * .7, [0, 0, 0], .55 * m, 3, T * .1, 2, 0, .6); fx.gnd(aim.x, aim.y, R0 * 1.1, pal.core, .5 * m, 1, .3, 0, 0, 1.2);
+    for (let k = 0; k < 5; k++) { const an = T * 2.7 + k / 5 * TAU, px = aim.x + Math.cos(an) * R0, pz = aim.y + Math.sin(an) * R0;
+      fx.gnd(px, pz, 17, [0, 0, 0], .98, 3, 0, k, 0, 24); fx.gnd(px, pz, 27, pal.core, .65 * m, 1, .3, 0, 0, 1.3); fx.p(px + rnd(-6, 6), 24, pz + rnd(-6, 6), rnd(-20, 20), rnd(10, 50), rnd(-20, 20), .4, 6, pal.hot, 0, 1.4, 0, m); op.push(px, 24, pz); }
+    constellation([op[0], op[1], op[2], op[6], op[7], op[8], op[12], op[13], op[14], op[3], op[4], op[5], op[9], op[10], op[11]], pal, m, T, true);   // pentagram order
+    for (const e of E) { if (e.dead) continue; const dx = aim.x - e.x, dy = aim.y - e.y, d2 = dx * dx + dy * dy; if (d2 > (R0 * 2.6 + e.r) ** 2 || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue; const d = Math.sqrt(d2) || 1;
+      if (e.type < 4) { e.x += dx / d * 180 * m * dt; e.y += dy / d * 180 * m * dt; } fx.rib([aim.x, 22, aim.y, (aim.x + e.x) / 2, 28, (aim.y + e.y) / 2, e.x, 20, e.y], 1.6, 1.6, pal.hot, .55 * m, 0, 0);
+      if (tick && d < R0 * 1.7 + e.r) { hurt(e, base * .34 * m, aim.x, aim.y, 0); fx.burst(e.x, e.r, e.y, 3, 170, .3, 7, pal.hot, 2, .5); } }
+  } else if (kind === 'aethora' && H.act) { // Soul clock: a gold clock opens at the cursor; its minute hand sweeps and rips souls from everything it passes
+    if (tick) H.tk = .12; const R0 = 150, hand = T * 2.4;
+    clockFace(aim.x, aim.y, R0, pal, m, T, hand);
+    const ha = hand - Math.PI / 2, hs: number[] = [aim.x, 9, aim.y, aim.x + Math.cos(ha) * R0 * .82, 9, aim.y + Math.sin(ha) * R0 * .82]; fx.rib(hs, 30, 4, pal.mid, .5 * m, 0, 0);
+    for (let q = 0; q < 2; q++) { const u = Math.random(), an = ha - Math.random() * .5; fx.p(aim.x + Math.cos(an) * R0 * u, 12, aim.y + Math.sin(an) * R0 * u, 0, rnd(20, 70), 0, .5, 6, pal.hot, 0, 1.2, 0, m); }
+    for (const e of E) { if (e.dead) continue; const dx = e.x - aim.x, dy = e.y - aim.y, d2 = dx * dx + dy * dy; if (d2 > (R0 + e.r) ** 2 || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 700 * 700) continue;
+      const da0 = Math.atan2(dy, dx) - ha, da = Math.atan2(Math.sin(da0), Math.cos(da0)); const swept = da < .05 && da > -.5;   // behind the minute hand
+      if (tick) { hurt(e, base * (swept ? .7 : .3) * m, aim.x, aim.y, 0); if (swept && Math.random() < .5) soulWisp(e.x, e.y, .0015); fx.burst(e.x, e.r, e.y, 2, 150, .3, 7, pal.hot, 2, .5); } }
   } else if (kind === 'dust' && H.act) { // Jinton: thin, precise golden laser that erases whatever it crosses
     const L = 580, w = 8 * (.6 + .4 * m); if (tick) H.tk = .08;
     beamFx(P.x + c * 24, P.y + s * 24, P.x + c * L, P.y + s * L, pal, w, m);
