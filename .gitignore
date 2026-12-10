@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+dist/
+_to_delete_ns3d.tgz
+*.log
+.env*

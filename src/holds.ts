@@ -1,0 +1,110 @@
+// Hold-LMB abilities, one per main power, sharing a rechargeable "focus" pool: holding drains it, damage drops as it empties,
+// it refills when you let go. Capacity and refill speed grow with level.
+import { E, P, G, V, ctx, rnd, TAU, hurt, nearest } from './core';
+import { addShock } from './scene';
+import { snd } from './audio';
+import { fuseHold } from './fuse';
+import { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash } from './vfx';
+
+export const H: any = { en: 1, delay: 0, on: 0, act: false, mult: 1, tk: 0, vol: [] as any[], vt: 0, sing: null as any };
+export function resetHold() { H.en = 1; H.delay = 0; H.on = 0; H.act = false; H.tk = 0; H.vt = 0; H.vol.length = 0; H.sing = null; }
+const capSec = () => 3 + .25 * P.lv, regen = () => .25 + .02 * P.lv;
+
+function state(dt: number) {
+  const want = G.mdown && G.c1 > .25 && !G.auto && G.state === 'play';
+  if (want) { H.en = Math.max(0, H.en - dt / capSec()); H.delay = .5; H.on += dt; } else { H.on = 0; H.delay -= dt; if (H.delay <= 0) H.en = Math.min(1, H.en + dt * regen()); }
+  if (want && H.on <= dt + .001) { V.shake = Math.max(V.shake, .12); ctx.fx.gnd(P.x, P.y, 60, [2.4, 2.4, 2.4], .8, 1, .15, 0, 0, 1.4); }
+  else if (want && H.act === false) { /* spin-up handled above */ }
+  if (want) V.shake = Math.max(V.shake, .04 * H.mult);
+  H.act = want; H.mult = .25 + .75 * H.en;
+}
+/** layered energy beam between two points */
+function beamFx(x1: number, y1: number, x2: number, y2: number, pal: any, w: number, a: number, hgt = 22) {
+  const fx = ctx.fx;
+  fx.rib([x1, hgt, y1, x2, hgt, y2], w * 2.6, w * 2.6, pal.mid, .55 * a, 6, 0);
+  fx.rib([x1, hgt, y1, x2, hgt, y2], w * 1.15, w * 1.15, pal.core, a, 6, 0);
+  fx.rib([x1, hgt, y1, x2, hgt, y2], w * .38, w * .38, pal.hot, a, 0, 0);
+  const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1;
+  for (let i = 0; i < 4; i++) { const u = Math.random(); fx.p(x1 + dx * u, hgt, y1 + dy * u, dx / l * 900 + rnd(-60, 60), rnd(-30, 60), dy / l * 900 + rnd(-60, 60), .3, 9, pal.hot, 2, .4, 0, a); }
+  for (let i = 0; i < 2; i++) { const u = Math.random(); fx.p(x1 + dx * u, hgt, y1 + dy * u, rnd(-120, 120), rnd(40, 160), rnd(-120, 120), .5, 7, pal.core, 2, 2, 0, a); }
+}
+function wisp(pts: number[], pal: any, w: number, a: number) { const fx = ctx.fx; fx.rib(pts, w * 2.4, w * 2.4, pal.mid, .5 * a, 6, 0); fx.rib(pts, w, w, pal.core, a, 7, 0); fx.rib(pts, w * .3, w * .3, pal.hot, a, 0, 0); }
+
+export function hold(kind: string, dt: number, pal: any, ang: number, base: number, aim: any) { try { holdIn(kind, dt, pal, ang, base, aim); } finally { ctx.fx.am = 1; } }
+function holdIn(kind: string, dt: number, pal: any, ang: number, base: number, aim: any) {
+  const fx = ctx.fx; const play = G.state === 'play' && dt > 0; if (!play) return;
+  state(dt); const m = H.mult; fx.am = H.act ? Math.sqrt(m) : 1; /* every hold fades as the focus bar empties */ if (H.act) base *= fuseHold(dt, ang, aim, m); const T = performance.now() * .001, c = Math.cos(ang), s = Math.sin(ang);
+  H.tk -= dt; const tick = H.tk <= 0;
+  if (kind === 'claws' && H.act) { // blood siphon: tendrils drain the nearest enemies
+    if (tick) H.tk = .15;
+    const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 340 * 340).sort((a, b) => ((a.x - P.x) ** 2 + (a.y - P.y) ** 2) - ((b.x - P.x) ** 2 + (b.y - P.y) ** 2)).slice(0, 5);
+    { const beat = Math.pow(Math.max(0, Math.sin(T * 7)), 6), tt = fx.tint; fx.tint = null; const RED = [2.3, .12, .18], DK = [.9, .02, .06];
+      fx.gnd(P.x, P.y, 70 + 26 * beat, RED, (.35 + .4 * beat) * m, 1, .3, 0, 0, 1.2);                       // heartbeat ring
+      for (let v = 0; v < 12; v++) { const an = v / 12 * TAU + T * .35, L0 = 90 + 60 * Math.sin(T * 2 + v * 1.9), pts2: number[] = []; for (let j = 0; j <= 8; j++) { const u = j / 8, o = Math.sin(u * 9 + v + T * 3) * 9 * u; pts2.push(P.x + Math.cos(an) * L0 * u - Math.sin(an) * o, 20, P.y + Math.sin(an) * L0 * u + Math.cos(an) * o); } fx.rib(pts2, 3.2, .8, v % 3 ? RED : DK, .7 * m, 0, 1); }  // blood veins
+      fx.tint = tt; }
+    let i = 0; for (const e of tg) { i++; const pts: number[] = []; const dx = e.x - P.x, dy = e.y - P.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, nz = dx / l;
+      for (let j = 0; j <= 14; j++) { const u = j / 14, o = Math.sin(u * Math.PI) * 20 * Math.sin(T * 7 + u * 9 + i * 2); pts.push(P.x + dx * u + nx * o, 22 + Math.sin(u * Math.PI) * 14, P.y + dy * u + nz * o); }
+      wisp(pts, pal, 6 * (.6 + .4 * m), m); fx.rib(pts, 15 * (.6 + .4 * m), 3, pal.core, .9 * m, 8, 1);
+      { const tt = fx.tint; fx.tint = null; for (let st = 0; st < 4; st++) { const q2: number[] = []; for (let j = 0; j < pts.length; j += 3) { const u = j / (pts.length - 3), ph = Math.sin(u * Math.PI) * 15 * Math.sin(T * (9 + st * 2) + u * (14 + st * 4) + st * 1.7); q2.push(pts[j] + nx * ph, pts[j + 1] + Math.sin(u * 20 + st) * 4, pts[j + 2] + nz * ph); } fx.rib(q2, 2.6, 1, st % 2 ? [2.4, .15, .2] : [1.2, .03, .08], .85 * m, st % 2 ? 0 : 8, 1); } fx.tint = tt; }  // braided red strands lens(e.x, e.y, e.r * 4.5, .35 * m);
+      for (let q = 0; q < 2; q++) { const u2 = Math.random(); fx.p(e.x - dx * u2, 22 + rnd(0, 18), e.y - dy * u2, -dx / l * 220, 20, -dy / l * 220, .55, 11, pal.hot, 5 + Math.random() * .95, .3, 0, m); }
+      const u = Math.random(); fx.p(e.x - dx * u, 22, e.y - dy * u, -dx / l * 160, 0, -dy / l * 160, .5, 9, pal.hot, 2, 0, 0, m);
+      fx.gnd(e.x, e.y, e.r * 1.5, pal.mid, .7 * m, 4, 0, i, T * 2, 1.2);
+      if (tick) { hurt(e, base * .45 * m, P.x, P.y, 0); e.bleed = Math.max(e.bleed || 0, 1.5); P.hp = Math.min(P.mhp, P.hp + (.5 + P.lv * .03) * m); fx.burst(e.x, e.r, e.y, 3, 140, .3, 7, pal.core, 2, .5); } }
+    if (tg.length) fx.gnd(P.x, P.y, 46, pal.core, .5 * m, 1, .3, 0, 0, 1.2);
+  } else if (kind === 'sword') { // rising sword volley
+    if (H.act) { H.vt -= dt; if (H.vt <= 0) { H.vt = .11; const a = ang + Math.PI + rnd(-1, 1), r = rnd(55, 120); H.vol.push({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, a: 0, t: 0, form: .16, life: .6, d: base * .85 * m, z: .8 + .4 * m, hit: new Set<number>(), fired: false, br: Math.max(.12, (m - .25) / .75) * .85 + .15 * m }); snd.zap(); } }
+    for (let i = H.vol.length - 1; i >= 0; i--) { const v = H.vol[i]; v.t += dt; fx.am = v.br; /* each sword keeps the brightness of the focus level it was made at */
+      if (v.t < v.form) { const ta = Math.atan2(aim.y - v.y, aim.x - v.x); sword(v.x, v.y, ta, 110 * v.z * (v.t / v.form), pal, v.t / v.form, T); fx.p(v.x, 28, v.y, rnd(-20, 20), 40, rnd(-20, 20), .4, 8, pal.hot, 2, 1.5); continue; }
+      if (!v.fired) { v.fired = true; v.a = Math.atan2(aim.y - v.y, aim.x - v.x); v.vx = Math.cos(v.a) * 1000; v.vy = Math.sin(v.a) * 1000; }
+      v.x += v.vx * dt; v.y += v.vy * dt; v.life -= dt; const cc = Math.cos(v.a), ss = Math.sin(v.a);
+      for (const e of E) { if (e.dead || v.hit.has(e.id)) continue; const dx = e.x - v.x, dy = e.y - v.y, rr = e.r + 16; if (dx * dx + dy * dy < rr * rr) { v.hit.add(e.id); hurt(e, v.d, v.x - v.vx, v.y - v.vy, 100); pop(e.x, e.y, 26, pal, .22); fx.burst(e.x, e.r, e.y, 5, 200, .3, 8, pal.hot, 2, .5); snd.hit(); } }
+      trail([v.x - cc * 150, 22, v.y - ss * 150, v.x - cc * 70, 22, v.y - ss * 70, v.x, 22, v.y], 20 * v.z, pal, Math.min(1, v.life * 5)); sword(v.x, v.y, v.a, 118 * v.z, pal, Math.min(1, v.life * 5), T);
+      if (v.life <= 0) H.vol.splice(i, 1); }
+    fx.am = 1;
+  } else if (kind === 'void') { // a singularity that follows your cursor
+    if (H.act) { if (!H.sing) H.sing = { x: P.x, y: P.y, t: 0 }; const q = H.sing; q.t += dt; const k = Math.min(1, dt * 5); q.x += (aim.x - q.x) * k; q.y += (aim.y - q.y) * k;
+      const R = 125 * (.7 + .3 * m) * Math.min(1, q.t / .3 + .2); blackHole(q.x, q.y, R, pal, T); fx.gnd(q.x, q.y, R * 1.6, pal.mid, .18 * m, 0, 0, 0, 0, .6);
+      for (let k = 0; k < 4; k++) { const an = T * 2.2 + k * 1.57, rr = R * (1.15 + .12 * k); fx.p(q.x + Math.cos(an) * rr, 14 + k * 6, q.y + Math.sin(an) * rr, 0, 0, 0, .12, 16, pal.hot, 5.2 + k * .2, 0, 0, m); }
+      if (Math.random() < .5) { const an = Math.random() * TAU; plasma(q.x + Math.cos(an) * R, 14, q.y + Math.sin(an) * R, q.x + Math.cos(an + .6) * R * 1.5, 22, q.y + Math.sin(an + .6) * R * 1.5, 6, pal, m, 18, 1); }
+      if (tick) H.tk = .25;
+      for (const e of E) { if (e.dead) continue; const dx = q.x - e.x, dy = q.y - e.y, d = Math.hypot(dx, dy) || 1; if (d > R * 1.7 + e.r) continue; const f = (e.type === 4 ? 40 : 250) * dt * m; e.x += dx / d * f; e.y += dy / d * f; if (tick && d < R + e.r) hurt(e, base * .6 * m, q.x, q.y, 0); }
+    } else if (H.sing) { const q = H.sing; H.sing = null; if (q.t > .5) { for (const e of E) { if (e.dead) continue; const dx = e.x - q.x, dy = e.y - q.y; if (dx * dx + dy * dy < (170 + e.r) ** 2) hurt(e, base * 2.2 * m, q.x, q.y, 220); } addShock(q.x, q.y, 10, 520, .8, .4); gush(q.x, q.y, pal, 24, 320); fx.gnd(q.x, q.y, 190, pal.core, .9, 1, .2, 0, 0, 1.3); snd.boom(); } }
+  } else if (kind === 'space' && H.act) { // Spatial Tear: a gash in space toward your cursor; it shreds what it crosses, drags enemies along it into a collapse point at the far end
+    const Lt = Math.max(220, Math.min(560, Math.hypot(aim.x - P.x, aim.y - P.y) - 40)), W = 70 * (.7 + .3 * m), nx = -s, nz = c, ex = P.x + c * (40 + Lt), ey = P.y + s * (40 + Lt), NR = 105 * (.75 + .25 * m);
+    if (tick) H.tk = .2;
+    const arc = (k: number, j = 0) => { const pts: number[] = []; for (let i = 0; i <= 18; i++) { const u = i / 18, w = W * k * Math.pow(Math.sin(Math.PI * u), .8) + (Math.random() - .5) * j; pts.push(P.x + c * (40 + Lt * u) + nx * w, 20, P.y + s * (40 + Lt * u) + nz * w); } return pts; };
+    if (fx.rv + 1500 < fx.RMAX) fx.rib(arc(0, 6), W * 1.5, W * 1.5, [0, 0, 0], .8 * m, 4, 1.3);   // the dark gash (only when the glow layers on top of it will also fit, never a bare black box)
+    for (const k of [1, -1]) { fx.rib(arc(k, 10), 11, 3, pal.core, m, 8, 1); fx.rib(arc(k * .55, 8), 5, 2, pal.mid, .8 * m, 8, 1); }  // crackling plasma edges
+    fx.rib(arc(0), 5, 5, pal.hot, .85 * m, 0, 1.2);
+    { const tt = fx.tint; fx.tint = null; [[2.6, .25, .2], [.35, 2.2, .45], [.3, .55, 2.7]].forEach((col, i) => fx.rib(arc(1.07 + i * .02), 2, 2, col, .6 * m, 7, 0)); fx.tint = tt; } // chromatic fringe
+    fx.gnd(P.x + c * 60, P.y + s * 60, 40, pal.core, .6 * m, 1, .3, 0, 0, 1.2);
+    runeRing(ex, ey, NR, .9 * m, pal, T, 6, 3); portal(ex, ey, NR * .45, pal, m, T);      // collapse point with rune cards
+    if (Math.random() < .22) { const u = .15 + Math.random() * .7, w = W * Math.sin(Math.PI * u) * (Math.random() < .5 ? 1 : -1); plasma(P.x + c * (40 + Lt * u) + nx * w, 20, P.y + s * (40 + Lt * u) + nz * w, P.x + c * (40 + Lt * u) + nx * w * 1.9, 30, P.y + s * (40 + Lt * u) + nz * w * 1.9, 4, pal, .6 * m, 22, 0); }
+    { const u = Math.random(); fx.p(P.x + c * (40 + Lt * u), 20 + rnd(0, 40), P.y + s * (40 + Lt * u), c * 240, 10, s * 240, .9, 12 + rnd(0, 10), pal.hot, 5 + Math.random() * .95, .4, 0, m); }
+    { const u = Math.random(), w = W * Math.sin(Math.PI * u) * rnd(-1, 1); fx.p(P.x + c * (40 + Lt * u) + nx * w, 24, P.y + s * (40 + Lt * u) + nz * w, 0, 25, 0, .7, 14 + rnd(0, 12), pal.hot, 4, 0, 0, m); }
+    for (const e of E) { if (e.dead) continue; const ex2 = e.x - P.x, ey2 = e.y - P.y, al = ex2 * c + ey2 * s - 40, lat = ex2 * nx + ey2 * nz;
+      const dn = Math.hypot(e.x - ex, e.y - ey);
+      if (dn < NR + e.r) { const f = (e.type === 4 ? 50 : 240) * dt, d2 = dn || 1; e.x -= (e.x - ex) / d2 * f; e.y -= (e.y - ey) / d2 * f; if (tick) { hurt(e, base * .9 * m, ex, ey, 0); fx.burst(e.x, e.r, e.y, 2, 120, .3, 7, pal.core, 2, .5); } continue; }
+      if (al < 0 || al > Lt) continue; const lim = W * Math.pow(Math.sin(Math.PI * al / Lt), .8) + e.r; if (Math.abs(lat) > lim) continue;
+      const f = (e.type === 4 ? 40 : 190) * dt; e.x += c * f; e.y += s * f; e.x -= nx * lat * dt * 2; e.y -= nz * lat * dt * 2;
+      if (tick) { hurt(e, base * .55 * m, P.x, P.y, 20); fx.burst(e.x, e.r, e.y, 2, 120, .3, 7, pal.core, 2, .5); } }
+  } else if (kind === 'shrine' && H.act) { // Dismantle: a judgement circle at the cursor; each enemy inside is locked, then cut into an X
+    if (tick) H.tk = .09; const Rr = 240 * (.75 + .25 * m), ring: number[] = [];
+    for (let j = 0; j <= 32; j++) { const an = j / 32 * TAU; ring.push(aim.x + Math.cos(an) * Rr, 3, aim.y + Math.sin(an) * Rr); }
+    fx.rib(ring, 12, 12, pal.mid, .3 * m, 0, 0); fx.rib(ring, 3, 3, [0, 0, 0], .9, 4, 0); fx.rib(ring, 1.6, 1.6, pal.core, .8 * m, 0, 0);
+    for (let k = 0; k < 8; k++) { const an = k / 8 * TAU + T * .6, r0 = Rr - 14, r1 = Rr + 14; fx.rib([aim.x + Math.cos(an) * r0, 3, aim.y + Math.sin(an) * r0, aim.x + Math.cos(an) * r1, 3, aim.y + Math.sin(an) * r1], 3, 3, pal.core, .85, 0, 0); }
+    fx.gnd(aim.x, aim.y, Rr, [0, 0, 0], .18 * m, 3, T * .1, 2, 0, .5);
+    const tg: any[] = []; for (const e of E) { if (e.dead) continue; const dx = e.x - aim.x, dy = e.y - aim.y, d = dx * dx + dy * dy; if (d > Rr * Rr || (e.x - P.x) ** 2 + (e.y - P.y) ** 2 > 660 * 660) continue; e._d = d; tg.push(e); }
+    tg.sort((a: any, b: any) => a._d - b._d); tg.length = Math.min(tg.length, 4);
+    for (const e of tg) { const rr = e.r + 14 + 3 * Math.sin(T * 14); fx.gnd(e.x, e.y, rr, pal.core, .6, 1, .3, 0, T * 2, 1.2);      // lock-on ring
+      if (tick) { const a0 = Math.random() * Math.PI, L = 150 + e.r * 2.6; slash(e.x, e.y, a0, L, .9); slash(e.x, e.y, a0 + 1.15, L * .8, .8); hurt(e, base * .4 * m, P.x, P.y, 10); fx.burst(e.x, e.r, e.y, 4, 190, .32, 7, pal.hot, 2, .5); } }
+    if (!tg.length && tick && Math.random() < .6) { const q = Math.random() * TAU, rd = Math.random() * Rr * .8; slash(aim.x + Math.cos(q) * rd, aim.y + Math.sin(q) * rd, Math.random() * Math.PI, 130, .7); }
+  } else if (kind === 'dust' && H.act) { // Jinton: thin, precise golden laser that erases whatever it crosses
+    const L = 580, w = 8 * (.6 + .4 * m); if (tick) H.tk = .08;
+    beamFx(P.x + c * 24, P.y + s * 24, P.x + c * L, P.y + s * L, pal, w, m);
+    { const b = V.beam; b.x1 = P.x + c * 24; b.z1 = P.y + s * 24; b.x2 = P.x + c * L; b.z2 = P.y + s * L; b.s = .55 * m; } // heat-haze shimmer along the whole beam
+    fx.p(P.x + c * 30, 22, P.y + s * 30, 0, 0, 0, .1, 48, pal.hot, 2, 0, 0, m); fx.p(P.x + c * L, 22, P.y + s * L, 0, 0, 0, .1, 40, pal.core, 2, 0, 0, .8 * m); fx.gnd(P.x + c * L, P.y + s * L, 34, pal.core, .6 * m, 1, .3, 0, 0, 1);
+    for (let j = 0; j < 3; j++) { const u = Math.random() * L; fx.p(P.x + c * u + rnd(-8, 8), rnd(10, 40), P.y + s * u + rnd(-8, 8), rnd(-30, 30), rnd(40, 110), rnd(-30, 30), .7, 8, pal.hot, 2, 1, 0, m); }
+    for (const e of E) { if (e.dead) continue; const ex = e.x - P.x, ey = e.y - P.y, pr = ex * c + ey * s; if (pr < 0 || pr > L + e.r) continue; if (Math.abs(-ex * s + ey * c) < e.r + w) { if (tick) { hurt(e, base * .26 * m, P.x, P.y, 15); fx.burst(e.x, e.r, e.y, 3, 160, .35, 7, pal.hot, 2, .5); } fx.p(e.x, e.r, e.y, rnd(-40, 40), rnd(50, 120), rnd(-40, 40), .5, 9, pal.hot, 2, 1, 0, m); } }
+  }
+}
