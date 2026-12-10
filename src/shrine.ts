@@ -99,7 +99,7 @@ export function tickShrine(dt: number) {
       for (let q = 0; q < 3; q++) { const an = Math.random() * TAU, r = 110 * (1 - k * .5); fx.p(P.x + Math.cos(an) * r, 18, P.y + Math.sin(an) * r, -Math.cos(an) * r * 4, 0, -Math.sin(an) * r * 4, .25, 9, pal.hot, 2, 0, 0, 1); }
       if (d.t >= .26) { d.st = 1; d.t = 0; d.x0 = P.x; d.y0 = P.y; } }
     else if (d.st === 1) { const dur = .16, k = Math.min(1, d.t / dur), tx = d.x0 + Math.cos(d.a) * d.L * k, ty = d.y0 + Math.sin(d.a) * d.L * k; let stop = false;
-      for (const e of E) { if (e.dead) continue; if ((e.x - tx) ** 2 + (e.y - ty) ** 2 < (e.r + 34) ** 2) { if (!d.hit.has(e.id)) { d.hit.add(e.id); hit(e, sd() * 2, P.x, P.y, 100); } if (e.type < 4 || k > .35) stop = true; } }
+      for (const e of E) { if (e.dead) continue; if ((e.x - tx) ** 2 + (e.y - ty) ** 2 < (e.r + 34) ** 2) { if (!d.hit.has(e.id)) { d.hit.add(e.id); hit(e, sd() * 2, P.x, P.y, 100); } if (e.type === 4 && k > .35) stop = true; } /* the lunge tears through the crowd; only a boss stops it */ }
       P.x = tx; P.y = ty; P.vx = P.vy = 0;
       stroke([d.x0, 22, d.y0, (d.x0 + P.x) / 2, 22, (d.y0 + P.y) / 2, P.x, 22, P.y], 26, 8, pal, 1 - k * .3, .8, 2.4); fx.p(P.x, 22, P.y, 0, 0, 0, .1, 90, pal.hot, 4, 0, 0, 1);
       if (k >= 1 || stop) { d.st = 2; d.t = 0; bflash(P.x, P.y, 200, false); impact(P.x, P.y, .09, pal); blast(P.x, P.y, 190, sd() * 6.5, true); for (let q = 0; q < 6; q++) cut(P.x, P.y, q / 6 * TAU + Math.random() * .5, 300, sd() * .8); heal(.06); } }

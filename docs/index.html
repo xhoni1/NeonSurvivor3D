@@ -119,7 +119,7 @@ const cm2 = () => (G.spReq ? G.cm2 : 1) * SPF;
 const sz = (m        ) => 1 + (m - 1) * .4;
 const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .5 : 1);
 const needFor = (lv        ) => Math.floor(12 + lv * 9 + Math.pow(lv, 1.8));
-const rbReq = () => 30 + 10 * G.rb;
+const rbReq = () => 30;   // every run needs level 30 to rebirth (the rebirth count no longer raises it)
 const rbMul = () => 1 + .25 * G.rb;
 
 function nearest(x        , y        , max = 1e9, skip                        )               {
@@ -205,6 +205,8 @@ const NOTES                                                        = [
   { v: '0.30', d: '10 Dec', items: [
     ['NEW', 'Power: Cursed Blood Shrine (9 techniques, Black Flash, Shrine cuts).'],
     ['NEW', 'Ultimate: Malevolent Shrine (domain, endless cuts, cross-cut finish).'],
+    ['CHANGED', 'Rebirth always needs level 30 (no longer +10 per rebirth).'],
+    ['FIXED', 'Shrine Black Flash lunge no longer stops at the first enemy; it travels to your cursor.'],
     ['CHANGED', 'Every rebirth grants one infusion (no slot unlocking, none on level-ups); it mixes into both LMB and RMB automatically.'],
     ['CHANGED', 'Dash and block are unlocked from the start; block is now on E (RMB is mouse only).'],
     ['NEW', 'All powers: hits flash and throw streak sparks; enemies die in a ring pulse with spinning debris.'],
@@ -2829,7 +2831,7 @@ function tickShrine(dt        ) {
       for (let q = 0; q < 3; q++) { const an = Math.random() * TAU, r = 110 * (1 - k * .5); fx.p(P.x + Math.cos(an) * r, 18, P.y + Math.sin(an) * r, -Math.cos(an) * r * 4, 0, -Math.sin(an) * r * 4, .25, 9, pal.hot, 2, 0, 0, 1); }
       if (d.t >= .26) { d.st = 1; d.t = 0; d.x0 = P.x; d.y0 = P.y; } }
     else if (d.st === 1) { const dur = .16, k = Math.min(1, d.t / dur), tx = d.x0 + Math.cos(d.a) * d.L * k, ty = d.y0 + Math.sin(d.a) * d.L * k; let stop = false;
-      for (const e of E) { if (e.dead) continue; if ((e.x - tx) ** 2 + (e.y - ty) ** 2 < (e.r + 34) ** 2) { if (!d.hit.has(e.id)) { d.hit.add(e.id); hit(e, sd() * 2, P.x, P.y, 100); } if (e.type < 4 || k > .35) stop = true; } }
+      for (const e of E) { if (e.dead) continue; if ((e.x - tx) ** 2 + (e.y - ty) ** 2 < (e.r + 34) ** 2) { if (!d.hit.has(e.id)) { d.hit.add(e.id); hit(e, sd() * 2, P.x, P.y, 100); } if (e.type === 4 && k > .35) stop = true; } /* the lunge tears through the crowd; only a boss stops it */ }
       P.x = tx; P.y = ty; P.vx = P.vy = 0;
       stroke([d.x0, 22, d.y0, (d.x0 + P.x) / 2, 22, (d.y0 + P.y) / 2, P.x, 22, P.y], 26, 8, pal, 1 - k * .3, .8, 2.4); fx.p(P.x, 22, P.y, 0, 0, 0, .1, 90, pal.hot, 4, 0, 0, 1);
       if (k >= 1 || stop) { d.st = 2; d.t = 0; bflash(P.x, P.y, 200, false); impact(P.x, P.y, .09, pal); blast(P.x, P.y, 190, sd() * 6.5, true); for (let q = 0; q < 6; q++) cut(P.x, P.y, q / 6 * TAU + Math.random() * .5, 300, sd() * .8); heal(.06); } }

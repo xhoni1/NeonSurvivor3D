@@ -20,7 +20,7 @@ export const cm2 = () => (G.spReq ? G.cm2 : 1) * SPF;
 export const sz = (m: number) => 1 + (m - 1) * .4;
 export const cdMul = () => (P.cd || 1) * (G.qn > 0 ? .5 : 1);
 export const needFor = (lv: number) => Math.floor(12 + lv * 9 + Math.pow(lv, 1.8));
-export const rbReq = () => 30 + 10 * G.rb;
+export const rbReq = () => 30;   // every run needs level 30 to rebirth (the rebirth count no longer raises it)
 export const rbMul = () => 1 + .25 * G.rb;
 
 export function nearest(x: number, y: number, max = 1e9, skip?: (e: Enemy) => boolean): Enemy | null {

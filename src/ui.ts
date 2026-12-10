@@ -5,6 +5,8 @@ export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
   { v: '0.30', d: '10 Dec', items: [
     ['NEW', 'Power: Cursed Blood Shrine (9 techniques, Black Flash, Shrine cuts).'],
     ['NEW', 'Ultimate: Malevolent Shrine (domain, endless cuts, cross-cut finish).'],
+    ['CHANGED', 'Rebirth always needs level 30 (no longer +10 per rebirth).'],
+    ['FIXED', 'Shrine Black Flash lunge no longer stops at the first enemy; it travels to your cursor.'],
     ['CHANGED', 'Every rebirth grants one infusion (no slot unlocking, none on level-ups); it mixes into both LMB and RMB automatically.'],
     ['CHANGED', 'Dash and block are unlocked from the start; block is now on E (RMB is mouse only).'],
     ['NEW', 'All powers: hits flash and throw streak sparks; enemies die in a ring pulse with spinning debris.'],
