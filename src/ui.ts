@@ -2,6 +2,117 @@ import { G } from './core';
 const $ = (id: string) => document.getElementById(id)!;
 // UPDATE NOTES — newest first. Every change to the game MUST add an entry here (rule.md). tag: NEW / CHANGED / FIXED
 export const NOTES: { v: string; d: string; items: [string, string][] }[] = [
+  { v: '0.53', d: '16 Dec', items: [
+    ['CHANGED', 'Orbital Strike lasts longer and charges a wider final beam.'],
+    ['NEW', 'A rolling shockwave lifts the floor and leaves a trail of amber sparks.'],
+  ] },
+  { v: '0.52', d: '16 Dec', items: [
+    ['CHANGED', 'Three orbiting prisms guide Orbital Strike’s barrage and converge above you.'],
+    ['NEW', 'The last hit sends a wave of glowing hexagonal tiles into the air.'],
+  ] },
+  { v: '0.51', d: '16 Dec', items: [
+    ['NEW', 'Neon Slash trails braid together and spray sparks at each turn.'],
+    ['CHANGED', 'Lightning arcs between the split edges before they shed spinning neon glass.'],
+  ] },
+  { v: '0.50', d: '16 Dec', items: [
+    ['CHANGED', 'Neon Slash sends cyan and magenta echoes racing along mirrored paths.'],
+    ['NEW', 'The echoes collide at your feet and split the arena with one final cut.'],
+  ] },
+  { v: '0.49', d: '16 Dec', items: [
+    ['NEW', 'Awakening opens a giant eye over you. It closes as the Null Star falls and the sky rushes past.'],
+    ['CHANGED', 'Null Erase now uses muted silver and a softer opening flash.'],
+  ] },
+  { v: '0.48', d: '16 Dec', items: [
+    ['CHANGED', 'Null Erase folds the arena into a white line through you, then tears it open.'],
+    ['FIXED', 'Survivors can be hit by the sweep again on the next cast.'],
+  ] },
+  { v: '0.47', d: '16 Dec', items: [
+    ['CHANGED', 'Sixteen serrated blades fold into the Void Reaper’s saw.'],
+    ['NEW', 'The saw bursts apart in three spinning waves that follow you.'],
+  ] },
+  { v: '0.46', d: '16 Dec', items: [
+    ['CHANGED', 'Midnight gathers the soul storm over a giant golden clock.'],
+    ['NEW', 'At twelve, the impact shatters the clock and sends banshee waves out from you.'],
+  ] },
+  { v: '0.45', d: '16 Dec', items: [
+    ['CHANGED', 'Six streams of stars spiral into Mia’s eclipse.'],
+    ['NEW', 'Beyond All ends in a supernova with crimson phoenix wings.'],
+  ] },
+  { v: '0.44', d: '16 Dec', items: [
+    ['CHANGED', 'Eight gates rise around you during Malevolent Shrine.'],
+    ['NEW', 'Crossed cuts shatter the gates into flying debris.'],
+  ] },
+  { v: '0.43', d: '16 Dec', items: [
+    ['CHANGED', 'Genesis Annihilation compresses 26 blocks into one grain.'],
+    ['NEW', 'Three sand waves scatter tumbling blocks and sparks.'],
+  ] },
+  { v: '0.42', d: '16 Dec', items: [
+    ['CHANGED', 'Ultimate Space Law folds the battlefield around you.'],
+    ['NEW', 'Three shockwaves scatter glass across the arena.'],
+  ] },
+  { v: '0.41', d: '16 Dec', items: [
+    ['CHANGED', 'Queen’s wings erupt through three crimson shockwaves.'],
+    ['FIXED', 'Crown eruptions follow you through dashes.'],
+    ['CHANGED', 'Void Eclipse collapses into a black sun.'],
+    ['NEW', 'Shattered eclipse rings launch blue-black fragments outward.'],
+  ] },
+  { v: '0.40', d: '16 Dec', items: [
+    ['CHANGED', 'Esperanza’s finale erupts in three blue-gold shockwaves.'],
+    ['NEW', 'Fourteen falling blades fracture the ground around you.'],
+  ] },
+  { v: '0.39', d: '16 Dec', items: [
+    ['CHANGED', 'Ultimate centers follow your movement through the finale.'],
+    ['CHANGED', 'Esperanza’s enlarged blade detonates as the horizon splits.'],
+    ['CHANGED', 'Orbital Strike opens and finishes at your feet.'],
+  ] },
+  { v: '0.38', d: '16 Dec', items: [
+    ['CHANGED', 'Esperanza summons a sword from seven fragments.'],
+    ['NEW', 'The blade vanishes, splitting the ground with light.'],
+  ] },
+  { v: '0.37', d: '16 Dec', items: [
+    ['CHANGED', 'Queen’s crown collapses into two eruptions of thorns.'],
+    ['NEW', 'Ground fractures, flying debris and a second thunderclap.'],
+  ] },
+  { v: '0.36', d: '16 Dec', items: [
+    ['NEW', 'Seven crown thorns count down the reign.'],
+    ['CHANGED', 'Queen unfolds blood wings and lashes with feathers.'],
+    ['CHANGED', 'Blood blades fold inward before the final eruption.'],
+    ['FIXED', 'Passive Queen hits no longer interrupt movement.'],
+  ] },
+  { v: '0.35', d: '16 Dec', items: [
+    ['CHANGED', 'NullStar techniques use softer black and silver edges.'],
+    ['CHANGED', 'Starfall rains staggered comets. Nullstrike gathers starlight.'],
+    ['NEW', 'Pulsing threads connect resonating meteor marks.'],
+    ['NEW', 'Star Guard previews its four counterattack directions.'],
+    ['FIXED', 'Constellation lines now show damage paths on ground.'],
+  ] },
+  { v: '0.34', d: '16 Dec', items: [
+    ['CHANGED', 'Void Reaper gets nine distinct attack animations.'],
+    ['NEW', 'Disc and Final Saw display stored mana.'],
+    ['CHANGED', 'Saw Ward tightens as it absorbs hits.'],
+    ['FIXED', 'Reaper cuts and shards now stay silver.'],
+  ] },
+  { v: '0.33', d: '11 Dec', items: [
+    ['NEW', '10 shared magic effects (pillar, spirals, rings, sigil, storm, rain...).'],
+    ['NEW', 'Effects gallery on the main menu: 60+ effects, shows errors.'],
+    ['FIXED', 'Fixed black screen from 3 library effects (bloom NaN guard).'],
+    ['CHANGED', 'NullStar rework: lunge poses, hit-stop, floor scars and gashes on every technique (meteors, Null Slash, rift, black hole, pillars, plunge, step) and Awakening now stays centred on you instead of ahead at the mouse.'],
+    ['CHANGED', 'Void Reaper Whirling Saw (hold LMB): the saw rings now sit on a dark floor sigil with a small void at the centre; light falls in, enemies are tied to it by threads and cut with a white slash on every tick.'],
+    ['CHANGED', 'Void Reaper Sawstorm (hold RMB): a small void opens at the cursor inside a growing saw sigil, enemies are tied to it and dragged in while black blades orbit it, then it collapses with a floor scar and slashes.'],
+    ['CHANGED', 'Serrated Cataclysm rebuilt around YOU: three phases in one place (a void opens at your feet and ties every enemy to it; black blades erupt from it and cut each one; the colossal saw rises around you, shreds, and everything collapses into the void). It follows you the whole time, nothing starts at the mouse any more. 6.4 s.'],
+    ['CHANGED', 'Void Reaper is now the void sibling of NullStar: silver-white palette with only a trace of violet (no more bright blue), and the Devourer in the ultimate has a black void sphere at its centre that swallows light.'],
+    ['CHANGED', 'Serrated Cataclysm refined: everything now lives on the floor (the high layers were invisible): dark arena, a huge black saw sigil growing under the Devourer with light flowing from every enemy to it, then the colossal saw rises from the floor, rolls with sparks pouring off its edge.'],
+    ['CHANGED', 'Void Reaper softer: black shapes have feathered edges and the white lines glow softly (wide faint layer, mid layer, thin core) instead of hard cut lines.'],
+    ['CHANGED', 'Serrated Cataclysm reworked: a black saw disc hangs over the field tied to every enemy by white threads, black blades hunt each one and cut an X, a colossal black saw lands and grinds, then the arena is slashed and scarred. The Whirling Saw library effect now vanishes the moment you release.'],
+    ['CHANGED', 'Void Reaper: saw blades, rings and spikes are now solid black with thin white edge lines and white glints; Whirling Saw hold is black rings with a white hairline and a library thousand-slashes rides the saw ring, turns with it and stops when you let go.'],
+    ['CHANGED', 'Shadow Paragon: no 3D library effects any more (they did not fit); they will go to other powers.'],
+    ['CHANGED', 'Shadow Paragon holds: RMB charge is a black sphere with inward streaks and a sweep preview; LMB Null Barrage is five black fists with white speed lines and ink bursts with hairline cracks.'],
+    ['CHANGED', 'Shadow Paragon rework: own ink look for every technique, lunge poses, hit-stop, floor gashes and scars, afterimages on Void Step, black hole on Null Crush.'],
+    ['CHANGED', 'Wings: layered curved feathers with a glowing arm bone, flap ripple, drifting feathers. Null Star: four solid black arms with thin white lines on top, torn edges, arcs and particles.'],
+    ['CHANGED', 'Gallery 3D effects resized; Starblade removed; gravity sphere scales; the Mia phoenix crater keeps burning 3 s and the meteor dust is see-through.'],
+    ['NEW', '12 magic circles + stacks that float apart (parallax).'],
+    ['NEW', '8 more effects: lasers, dome sigil, nebula, fire, vortex...'],
+  ] },
   { v: '0.32', d: '10 Dec', items: [
     ['CHANGED', 'Power rework (Claws, Esperanza, Cursed Blood Shrine, Void Sovereign, Space Law, Dust Release, Aethora, Mia): every power has its own look for techniques 3-9 (blood veins, light rays and feathers, torii gates, space tears, cut-space panes and portals, sand spirals and falling cubes, ghost hands and soul wisps, constellations), instead of the shared rune ring.'],
     ['NEW', 'Attack animation: the core winds up, lunges and squashes on every attack, the camera kicks and zooms, heavy hits freeze the game for a moment and ultimates slow time just before the finish.'],
@@ -156,11 +267,12 @@ export const ui: any = {
     const K = (k: string, t: string) => `<div><kbd>${k}</kbd><span>${t}</span></div>`;
     this.show(`<h1>ASCENDANT</h1><p class="s">Choose one power. Every level awakens its next technique (1–9). Rebirth (level 30+) unlocks infusions that mix into your techniques.</p>
     <div class="st">REBIRTHS ${G.rb} &nbsp;·&nbsp; XP ×${(1 + .25 * G.rb).toFixed(2)}</div>
-    <div class="row"><button class="btn pri" id="go">Begin</button><button class="btn" id="sbx">Sandbox arena</button></div>
+    <div class="row"><button class="btn pri" id="go">Begin</button><button class="btn" id="sbx">Sandbox arena</button><button class="btn" id="gal">Effects gallery</button></div>
     <div class="notes"><h3>Update notes</h3>${NOTES.map(n => `<div class="v">v${n.v}<i>${n.d}</i></div><ul style="margin:0;padding:0">${n.items.map(i => `<li><b>${i[0]}</b> ${i[1]}</li>`).join('')}</ul>`).join('')}</div>
     <div class="keys">${K('W A S D', 'Move')}${K('Mouse', 'Aim — every attack goes where you point')}${K('LMB', 'Tap: technique 1 · Hold: channel (uses your focus bar)')}${K('RMB', 'Technique 2 · Hold RMB to charge it stronger and bigger')}${K('1 – 9', 'Fire an unlocked technique')}${K('Mouse wheel', 'Zoom out / in to see more')}${K('Shift', 'Dash / blink (unlocked from the start)')}${K('E', 'Block / guard technique of your power (unlocked from the start)')}${K('Space', 'Ultimate once charged')}${K('F', 'Auto-aim')}${K('Cooldowns', 'LMB and RMB share one cooldown')}${K('Infusions', 'Rebirth unlocks infusion slots: attach an element (lightning, meteor, frost…) to a technique. Two on one technique fuse')}</div>`);
     $('go').onclick = () => { ui.on.snd(); ui.hide(); ui.on.newRun(); };
     $('sbx').onclick = () => { ui.on.snd(); ui.hide(); ui.on.sandbox(); };
+    $('gal').onclick = () => { ui.on.snd(); ui.hide(); ui.on.gallery(); };
   },
   pause() {
     this.show(`<h2>Paused</h2><div class="row"><button class="btn pri" id="rs">Resume</button></div>

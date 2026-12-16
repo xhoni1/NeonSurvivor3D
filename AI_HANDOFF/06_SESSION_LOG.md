@@ -38,6 +38,23 @@
 - Remaining: Shadow Paragon, Void Reaper and NullStar rework, ultimates pass, 16 infusions (4 batches). The owner will continue on another PC: start with `00_START_HERE.md` "RIGHT NOW".
 - Git: pushed as the commit after `b5084d9` (Co-Authored-By Claude Sonnet 5.5).
 
+## 2026-12-11 — Windows work PC session (v0.33)
+- Continued from the Mac copy (NeonSurvivor3D-new). Owner removed the "don't touch Storm Lightning" rule; builds stay local (no artifact publishing); no npm/browser here.
+- Planned the Shadow Paragon rework (not built yet). Owner shared two effect reference sheets and asked for the effects to be built first: added src/efx.ts (10 shared effects) + sandbox Effects gallery. Verified: check.mjs only.
+- Next: Paragon rework using these pieces.
+
+2026-12-11 (late, Windows): Shadow Paragon finished (own RMB/LMB holds, no library effects, red-slash palette bug fixed in vfx.ts slash()); sandbox ult glow for the selected power; Void Reaper reworked (palette, black stack saw pieces with feathered edges, Whirling Saw hold, Sawstorm RMB, ultimate rebuilt around the player; fixed a NaN animKick bug that blacked out the screen); NullStar first pass (poses/hit-stop/scars/gashes, ult centred on player). Files: reaper.ts, nullstar.ts, paragon.ts, holds.ts, vfx.ts, gdfx.ts, sandbox.ts, game.ts, ui.ts (NOTES), vendor/gdfx/thousand-slashes.js. Verified: node tools/check.mjs after every change; short sandbox browser checks (Reaper hold/Sawstorm/ult phases, NullStar techniques + ult, no console errors). NOT verified: Reaper Saw Arc/Ripsaw/3-9 in the new palette, whether the Whirling Saw void looks black (it looked white in screenshots, maybe the library slashes), NullStar holds, final ult brightness in a real run. Builds: Exports/ and Play/ are current.
+
+2026-12-11 (later): library fixes (black hole size restored, gravity sphere scale via opt.__k, doomsday meteor cloud = instanced smoke mesh 27 + dust mesh 15 faded via FADE in gdfx.ts, Mia phoenix crater burns 3.2 s via BURN in mia.ts). Mist removed. vfx.ts wings() and nullStar() reworked (shared by Claws, NullStar power, gallery). Looked at in the gallery only, not in a real run.
+
+2026-12-11 (Shadow Paragon rework, built): paragon.ts now has its own ink look per technique (shared tfx paragon3..9 flourishes removed), animPose/kick/zoom/hit-stop/slow, sigImpact/sigGash/sigScar floor damage, Void Step afterimage ghosts + blink, ink pools on Grip/Halo/Swarm/Dragon, Null Crush spawns the black-hole library effect, ult final cut has hit-stop + slow + gashes. Mechanics and damage unchanged. Verified only: build checks, no console errors firing keys 3-9 in sandbox, Null Crush scar seen. NOT done: Null Barrage hold (holds.ts) and Event Horizon charge visuals; ult light pass. NEXT: Void Reaper, NullStar, ultimates, infusions.
+
+### 16 December 2026 • v0.34–0.53
+
+- Finished the Void Reaper technique pass and polished NullStar. Reworked eleven power ultimates, then Neon Slash and Orbital Strike. See `src/ui.ts` for individual revisions.
+- Updated power modules, shared effects, scene and shader code, pillar tracking and the offline bundle. Null Erase uses muted silver after brightness feedback. Orbital Strike now charges before a wider final hit and a moving shockwave.
+- Build and simulation checks passed. The local post shader compiled with macOS OpenGL. Browser visuals remain for the owner to check. The next ultimate is Void Collapse.
+
 ---
 ### Update protocol (for the AI that is asked to update this folder)
 1. Append a dated entry above this line: what changed, why, files touched, what is verified vs not.

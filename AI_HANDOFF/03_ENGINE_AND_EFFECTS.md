@@ -39,3 +39,21 @@
 
 ## Known engine limits
 Ribbons are rebuilt on the CPU each frame (40k vertex cap, `fx.rib` skips when full). Dynamic lights capped at 16. A shader error would break all particles: always check the console after touching `*.glsl`.
+
+## Shared effect library `src/efx.ts` (v0.33)
+Ten (+8 sheet extras: laser, domeSigil, nebulaCloud, planetComet, fireBurst, mushroomBlast, vortexBeam, equalizerRing) stateless, palette-driven pieces made from the owner's "Magic Abilities" + gold sigil reference sheets: `lightPillar`, `spiralRibbon`, `ribbonColumn`, `orbitRings`, `hexSigil`, `galaxySpiral`, `crystalBurst`, `spikeFlare`, `stormColumn`, `lightRain`. Call every frame while visible; `k` = grow-in 0..1, `a` = opacity, `t` = time. Preview from the main menu "Effects gallery" button (empty arena, `openGallery()` in sandbox.ts) or the sandbox panel ("Effects gallery" + "Gallery colour"; `EFX` list, `tickEfxGallery` called from game.ts). Not yet used by any power: the plan is to use them in the Paragon rework (ink/white palette) and later powers. Built and syntax-checked only, never run in a browser (kind numbers for `gnd` are from reading fx.ts; sizes/brightness are guesses).
+
+Black screens from library effects (dark-annihilation-beam, starblade-cataclysm, lightning-fire-tornado) were NaN/Inf pixels smeared by the bloom blur (found by testing in the browser: bloom off = normal). Fixed by a sanitiser ShaderPass before the bloom in scene.ts (non-finite or >1e4 values become 0, rest capped at 60). Keep that pass. Debug trick: serve Exports html on localhost, sample canvas brightness, toggle R.comp.passes[n].enabled.
+
+Mist was tried in v0.33 (ambient puffs + puffs spawned at the strongest fx.L lights) and REMOVED at the owner's request. Doomsday-meteor: its huge smoke/shock-dome meshes are switched off via HIDE in gdfx.ts (they blocked the view); gallery sizes are in GDR, respawn times in GDD (efx.ts).
+
+Library notes (v0.33): doomsday-meteor smoke/shock layers are faded (not hidden) via FADE + fadeFx in gdfx.ts (per-mesh alpha uniform, measured mesh indexes). dark-gravity-sphere ignores outside group scale (it resets it from config.scale, size is clamped 0.25-2), so gdfx passes opt.__k and the vendored file multiplies it into the cast scale; without this `r` had no effect on it.
+
+Gotchas learned in v0.33 (Windows): (1) `animKick(ang, mag)` takes an ANGLE first; calling it with one number makes the camera offset NaN and the whole screen stays black for the session (looks like the bloom NaN bug). Always check helper signatures. (2) `fx.rib` ink (kind 4) at heights above ~100 is effectively invisible from the game camera; keep black shapes at floor height (<= ~40). (3) Closed ribbons with width larger than their radius draw star-shaped spikes: use `fx.gnd` kind 3 for filled black discs. (4) `slash()` in vfx.ts now takes an optional palette (6th arg); without it it uses the Cursed Blood Shrine red. (5) `dropGd(handle)` in gdfx.ts removes a library effect immediately. (6) thousand-slashes.js: palette derivation keeps greys grey (saturation < .3).
+
+## Rendering updates through v0.53
+
+- `src/efx.ts` contains the shared gallery effects. Follow the module order in `tools/bundle-offline.mjs`.
+- Null Erase passes the projected player and cast time to `uErase` in `post.frag.glsl`. Reset `V.eraseTime` when the effect ends or is cleared. The current palette is muted silver.
+- `strikePillar` returns the queued pillar. Orbital Strike reads its hit flag so the visible pressure front starts on the damage frame. The optional last argument to `addShock` keeps distortion centered on the player.
+- The ribbon buffer has 40,000 vertices for the entire frame. Budget for concurrent effects. Gate one-shot sounds and bursts when simulation time is paused.

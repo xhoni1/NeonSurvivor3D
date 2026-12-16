@@ -66,3 +66,14 @@ Known tuning risks: Black Flash brightness (was a white blob once, fixed), ultim
 
 ## Other powers — where to look
 Each has its techniques in its `…STAGES` array (name, HUD label, description) at the top of its file; ultimates in `ults.ts` `castUlt`; LMB holds in `holds.ts`; per-technique flourishes in `tfx.ts`. Details of the old powers are in `../docs/engine-guide.md` and `../docs/changelog.md`.
+
+## Ultimate pass through v0.53
+
+| IDs | Current effects |
+|---|---|
+| 5–9 | Queen’s thorn crown, Esperanza’s horizon cut, black sun, folded space and collapsing dust blocks |
+| 10–12 | Eight shrine gates, Mia’s phoenix supernova and Midnight’s shattered clock |
+| 13–15 | Folding saw blades, a silver world torn along a line and the awakening eye |
+| 0 | Neon Slash deals its damage immediately. Mirrored echoes and neon glass form the visual finish. |
+| 1 | Orbital Strike lasts 6.9 seconds. Fourteen targeted shots come between the opening pillar and a double-damage strike with radius 460. The following wave is visual. |
+| 2–4 | Void Collapse is next, followed by Celestial Ascension and Faded. |

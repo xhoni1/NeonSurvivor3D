@@ -1,4 +1,15 @@
-# Project notes (for me)
+# ASCENDANT release notes
+
+## v0.53 • 16 December 2026
+
+- Orbital Strike now lasts 6.9 seconds. Three prisms converge for a double-damage final pillar and a rolling shockwave.
+- Neon Slash sends two echoes across the arena. The colliding trails split into lightning and neon glass.
+- All eleven power-specific ultimates received individual effects. Null Erase now uses muted silver, and surviving enemies can be swept again on later casts.
+- Added the effects gallery and updated Void Reaper and NullStar techniques since v0.32.
+
+See `../AI_HANDOFF/00_START_HERE.md` for current development status and `../src/ui.ts` for version-by-version changes.
+
+## Archived project notes
 Where the work stands; read this first in a new session.
 
 - Build: `build.cmd` (or `node tools/check.mjs`) → `Exports/NeonSurvivor3D.html`. Publish to artifact `92eca119-d3e5-45e1-961b-13f5ac4b55d9` (latest `base_version` from the last publish result).

@@ -1,4 +1,5 @@
 uniform sampler2D tDiffuse; uniform float uT,uAb,uGl,uInv,uVig,uAsp,uSeed,uFlash,uExp;
+uniform vec3 uErase;
 uniform vec4 uShock[4]; uniform vec4 uLens[6]; uniform vec4 uBeam; uniform vec2 uBeamP; uniform vec3 uPinch; uniform vec3 uSlash;
 varying vec2 vUv;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -12,6 +13,24 @@ void main(){
   if(uGl>0.){ float row=floor(uv.y*30.+floor(uT*13.)); float gh=hash11(row+uSeed); if(gh>1.-uGl*.3) d.x+=(hash11(row*3.1+uSeed)-.5)*.14*uGl;
     float blk=floor(uv.y*7.+uSeed); if(hash11(blk*5.+floor(uT*9.))>1.-uGl*.15) d.x-=.05*uGl; }
   uv+=d;
+  // Fold the scene into a hairline through the projected caster. The HUD is separate.
+  float et=uErase.z;
+  float paperMask=1.;
+  float seam=0.;
+  if(et>4.84 && et<6.17){
+    vec2 q=(vUv-uErase.xy)*asp;
+    float tear=smoothstep(5.30,6.17,et);
+    float fold=smoothstep(4.84,5.26,et)*(1.-tear);
+    float fiber=hash11(floor(q.x*210.))-.5;
+    float rip=sin(tear*3.14159);
+    float height=1.-fold;
+    float edge=abs(q.y)-rip*(fiber*.083+.062*sin(19.*q.x)+.013*sin(97.*q.x));
+    paperMask=1.-smoothstep(height*.68,height*.68+.003,edge);
+    seam=(1.-smoothstep(.001,.0035,abs(edge-height*.68)))*fold;
+    uv.y=uErase.y+(uv.y-uErase.y)/max(.006,height);
+    uv.x+=sign(q.y)*rip*(.105+fiber*.024)/uAsp;
+    uv=clamp(uv,vec2(.001),vec2(.999));
+  }
   vec2 dir=(vUv-.5)*(uAb+uGl*.012);
   vec3 c=vec3(texture2D(tDiffuse,uv+dir).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-dir).b);
   { float mx=max(c.r,max(c.g,c.b)); if(mx>1.){ float k=1.+(mx-1.)/(1.+(mx-1.)*2.4); c*=k/mx; } }   /* colour-preserving shoulder: stacked HDR glows keep their tint instead of clipping to white */
@@ -28,5 +47,14 @@ void main(){
   float vg=smoothstep(.25,.95,length(vUv-.5))*uVig; c*=1.-vg;
   c+=vec3(uFlash);
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  if(et>.9 && et<7.){
+    float ink=smoothstep(.9,1.36,et)*(1.-smoothstep(5.65,7.,et));
+    float l=dot(c,vec3(.3,.59,.11));
+    float grain=hash21(floor(gl_FragCoord.xy))*.035;
+    vec3 paper=(vec3(.51,.54,.59)-grain)*smoothstep(.19,.69,l);
+    c=mix(c,paper,ink);
+    c=mix(vec3(.007),c,paperMask);
+    c=max(c,vec3(seam));
+  }
   gl_FragColor=vec4(c,1.);
 }

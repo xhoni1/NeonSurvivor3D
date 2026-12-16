@@ -6,10 +6,10 @@ import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
 import { spawnGd, preloadGd } from './gdfx';
-import { sigImpact, sigGash } from './sig';
-import { animPose, animKick, animZoom, animStop } from './anim';
+import { sigImpact, sigGash, sigShards, sigScar } from './sig';
+import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
 import { bigRmb } from './rmbx';
-import { PAL, shell, shellFx, runeRing, cosmicEye, galaxy, grid, portal, rift, constellation, ghost, ringBurst, gush, sigil, pop, impact, tickImpact } from './vfx';
+import { PAL, lens, lensPulse, shell, shellFx, runeRing, cosmicEye, galaxy, grid, portal, rift, constellation, ghost, ringBurst, gush, sigil, pop, impact, tickImpact } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
 const pal = PAL.space;
@@ -52,7 +52,145 @@ function riftCast(x0: number, y0: number, a: number, len: number, d: number) {
   for (const e of E) { if (e.dead) continue; const ex = e.x - x0, ey = e.y - y0; const pr = ex * c + ey * s; if (pr < -10 || pr > len + e.r) continue; if (Math.abs(-ex * s + ey * c) < e.r + 26) hit(e, d, x0, y0, 60); }
   RF.push({ x0, y0, x1, y1, t: .45, seed: Math.random() * 99 }); sigGash(x0 + c * 40, y0 + s * 40, x1, y1, pal, 14);
 }
-export function startSpaceUlt() { CR.push({ t: 0, dur: 5, x: P.x, y: P.y, ult: true }); V.flash = 1; V.shake = 1; impact(P.x, P.y, .12, pal); snd.boom(); }
+export function startSpaceUlt() {
+  CR.push({ t: 0, dur: 5, x: P.x, y: P.y, ult: true });
+  animPose('rise'); animZoom(.055);
+  sigShards(P.x,P.y,238,20,pal,2.8,true,.8);
+  addShock(P.x,P.y,16,1200,1,.58);
+  snd.boom(); snd.tone(185,740,.8,.08,'triangle');
+}
+
+const ice = [.48,1.85,2.65];
+const unit = (v: number) => Math.min(1, Math.max(0,v));
+function glassEdge(path: number[], alpha: number, width: number, color = pal.core) {
+  const f = ctx.fx;
+  f.rib(path,width*2,width*2,pal.mid,.21*alpha);
+  f.rib(path,width,width,[0,0,0],.89*alpha,4);
+  f.rib(path,1.75,1.75,color,alpha);
+}
+
+// Four trapezoidal sectors share diagonal seams while flat. Each outer edge
+// hinges up as its inner edge moves inward with the shrinking damage field.
+function foldSpace(c: any, play: boolean) {
+  const f=ctx.fx, x=P.x, y=P.y, t=c.t;
+  const reveal=1-(1-unit(t/.72))**3, close=unit((t-2.75)/1.95);
+  const crush=unit((t-4.5)/.5)**2, scale=reveal*(1-.96*crush);
+  if(scale<=0) return;
+  const yaw=Math.PI/4+.17*Math.sin(t*.95)+.62*close;
+  const alpha=unit(t*4)*(1-crush);
+  f.gnd(x,y,620*reveal,[0,0,0],.7*alpha,3,0,4,0,.55);
+  f.gnd(x,y,620*reveal,pal.mid,.56*alpha,1,.08,0,0,.9);
+  cosmicEye(x,y,scale*242,.52*alpha,pal,t,1);
+  for(let j=0;j<4;j++){
+    const a=yaw+j*TAU/4, ca=Math.cos(a), sa=Math.sin(a);
+    const v=unit(close*1.32-(j%2)*.31), angle=v*v*(3-2*v)*1.5;
+    const point=(u:number,w:number)=>{
+      const radial=(96+365*w*Math.cos(angle))*scale;
+      const lateral=u*(96+365*w*(1-v))*scale;
+      return [x+ca*radial-sa*lateral, 7+365*w*Math.sin(angle)*scale, y+sa*radial+ca*lateral];
+    };
+    for(let i=0;i<=8;i++){
+      const u=i/4-1;
+      f.rib([...point(u,0),...point(u,1)],1.35,1.35,pal.core,alpha*.43);
+      if(i%2===0) f.rib([...point(-1,i/8),...point(1,i/8)],1.6,1.6,ice,alpha*.31);
+    }
+    glassEdge([...point(-1,0),...point(-1,1),...point(1,1),...point(1,0)],alpha,9,j%2?ice:pal.hot);
+    const scan=(t*.94+j*.25)%1;
+    f.rib([...point(-1,scan),...point(1,scan)],6,6,pal.core,.42*alpha,0,1);
+  }
+
+  // A rotating glass cube suspended above the open centre.
+  const radius=(64+52*close)*scale, height=24+(154+22*Math.sin(t*3))*scale;
+  const rings:number[][]=[];
+  for(const layer of [-1,1]){
+    const path:number[]=[];
+    for(let j=0;j<=4;j++){
+      const a=j*TAU/4-yaw-t*.52;
+      path.push(x+radius*Math.cos(a),height+radius*.68*layer,y+radius*Math.sin(a));
+    }
+    rings.push(path); glassEdge(path,alpha,8,layer===1?ice:pal.hot);
+  }
+  for(let j=0;j<12;j+=3) glassEdge([...rings[0].slice(j,j+3),...rings[1].slice(j,j+3)],alpha,6);
+  f.orb(x,height,y,Math.max(1,radius*.67),pal.mid,.48*alpha,2,t,2);
+  lens(x,y,85+300*scale,.34+.91*close,true);
+  if(play && t>=2.75 && !c.fold){
+    c.fold=true; animPose('brace'); animZoom(.045);
+    snd.noise(.75,.09,3000,220); snd.tone(250,62,1.4,.12,'triangle');
+  }
+  if(play && t>=4.34 && !c.surge){
+    c.surge=true; animPose('shiver'); animZoom(.07);
+    snd.noise(.65,.12,140,3800); snd.tone(390,1480,.6,.062,'sine');
+  }
+  if(t>4.25) for(let j=0;j<32;j++){
+    const u=unit((t-4.25)/.75), a=j*2.39996;
+    const r=(1-u*u)*(420+150*Math.cos(j*4))+18, ca=Math.cos(a), sa=Math.sin(a);
+    f.rib([x+ca*r,16,y+sa*r,x+ca*(r+105),42,y+sa*(r+105)],3,.4,ice,u*.83);
+  }
+}
+
+function breakSpace() {
+  NV.push({ fracture:true, t:0, dur:1.85, waves:[] });
+  animPose('burst'); animStop(.12); animZoom(.11); animSlow(.48,.32);
+  sigScar(P.x,P.y,300,pal,true);
+  for(let j=0;j<8;j++){
+    const a=j*TAU/8+.18, r=j%2?384:585;
+    sigGash(P.x,P.y,P.x+Math.cos(a)*r,P.y+Math.sin(a)*r,pal,19);
+  }
+  V.shake=Math.max(V.shake,1.45); V.flash=Math.max(V.flash,.44);
+  lensPulse(P.x,P.y,950,1.32,.83,true);
+  snd.boom(); snd.tone(86,27,1.15,.22,'sine'); snd.noise(.52,.13,5300,185);
+}
+
+function glassBlast(n: any, play: boolean) {
+  const f=ctx.fx, x=P.x, y=P.y, t=n.t;
+  const core=(1-unit(t/.68))**2, open=1-(1-unit(t/.38))**3;
+  if(core>0){
+    f.orb(x,28,y,32+338*open,pal.core,.46*core,2,t,3);
+    f.pil(x,y,95,1450,pal.mid,.65*core,t,2);
+    f.pil(x,y,25,1350,ice,.74*core,t,4);
+    for(let j=0;j<16;j++){
+      const a=j*TAU/16+.18, r=54+open*(j%2?650:1070);
+      const path=[x,22,y,x+Math.cos(a)*r,35+(j%3)*85,y+Math.sin(a)*r];
+      f.rib(path,45,.6,pal.mid,.45*core); f.rib(path,6,.4,pal.hot,core);
+    }
+  }
+  // Square shock fronts rotate against one another, then round out as they expand.
+  for(let j=0;j<3;j++){
+    const elapsed=t-.17*j;
+    if(elapsed<0 || elapsed>=1.25) continue;
+    const u=elapsed/1.25, r=32+(990-132*j)*(1-(1-u)**3), fade=(1-u)**1.7;
+    const path:number[]=[];
+    for(let k=0;k<=64;k++){
+      const a=k*TAU/64, b=a+j*Math.PI/4+(j%2?-1:1)*u*.54;
+      const d=r*(u+(1-u)/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))));
+      path.push(x+d*Math.cos(b),12+25*Math.sin(4*a)**2,y+d*Math.sin(b));
+    }
+    glassEdge(path,fade,22,j===1?ice:pal.hot);
+    f.gnd(x,y,r,pal.core,.39*fade,1,.12,0,0,1.2);
+    if(play && !n.waves[j]){
+      n.waves[j]=true;
+      addShock(x,y,15,1850-280*j,1.45-j*.23,.66);
+      if(j){snd.tone(1250+j*270,370,.62,.058,'triangle');snd.noise(.46,.09,4600,240);}
+      for(let k=0;k<104;k++){
+        const a=k*TAU/104+.26*j, ca=Math.cos(a), sa=Math.sin(a), speed=rnd(380,1240);
+        f.p(x+ca*36,16,y+sa*36,speed*ca,rnd(90,540),speed*sa,rnd(.6,1.5),rnd(7,22),
+          k%3?pal.core:ice,k%4?5.45:2,.66,-730,.84);
+      }
+    }
+  }
+  // Each sector breaks into six tumbling panes with staggered flight times.
+  for(let j=0;j<24;j++){
+    const u=unit((t-(j%6)*.038)/1.58);
+    if(u<=0 || u>=1) continue;
+    const a=j*TAU/24+.18, r=44+(420+360*Math.sin(j*7)**2)*(1-(1-u)**3);
+    const px=x+Math.cos(a)*r, py=y+Math.sin(a)*r, h=18+4*u*(1-u)*(120+55*(j%5));
+    const spin=a+u*(j%2?5:-6), w=(40+16*(j%4))*(1-u*.62), fade=Math.min(1,u*11,(1-u)*2.3);
+    const dx=Math.cos(spin)*w, dy=-Math.sin(spin)*w;
+    f.pan(px,h,py,w*2,w*1.55,spin,pal.mid,.36*fade,j);
+    const triangle=[px-dx,h-w*.7,py-dy,px+dx,h+w*.7,py+dy,px+dx*.48,h-w*.7,py+dy*.48,px-dx,h-w*.7,py-dy];
+    glassEdge(triangle,.86*fade,6,j%3?pal.core:ice);
+  }
+}
 
 export function tickSpace(dt: number) {
   tickImpact(dt);
@@ -113,11 +251,31 @@ export function tickSpace(dt: number) {
       NV.push({ x: z.x, y: z.y, R: z.R, t: 0, dur: .5, s: 5 }); addShock(z.x, z.y, 10, 600, .9, .5); V.shake = Math.max(V.shake, .5); impact(z.x, z.y, .07, pal); sigImpact(z.x, z.y, z.R, pal, false); spawnGd('hyperdimensional-meteor-arrow', z.x, z.y, { r: z.R * 1.6, speed: 1.1, max: 2 }); animStop(.09); animZoom(.07); snd.boom(); ER.splice(i, 1); } }
   // crunch / ultimate: enemies are frozen on a grid, folded toward a point, crushed
   for (let i = CR.length - 1; i >= 0; i--) { const c = CR[i]; if (play) c.t += dt; const k = c.t / c.dur; if (c.ult) { c.x = P.x; c.y = P.y; }
-    const R = c.ult ? 620 : 500; if (c.ult && play) P.inv = Math.max(P.inv, .3); const env = 1 - Math.max(0, k - .8) * 5; if (c.ult) cosmicEye(c.x, c.y, R * .75 * Math.min(1, c.t * 3), env * .9, pal, T, 1); else { grid(c.x, c.y, R * .8 * Math.min(1, c.t * 3), 10, pal, env * .6, T); cosmicEye(c.x, c.y, R * .5 * Math.min(1, c.t * 3), env * .8, pal, T, 4); } portal(c.x, c.y, 60 + 80 * k, pal, 1, T);
+    const R = c.ult ? 620 : 500; if (c.ult && play) P.inv = Math.max(P.inv, .3); const env = 1 - Math.max(0, k - .8) * 5; if (c.ult) foldSpace(c,play);
+    else {
+      grid(c.x,c.y,R*.8*Math.min(1,c.t*3),10,pal,env*.6,T);
+      cosmicEye(c.x,c.y,R*.5*Math.min(1,c.t*3),env*.8,pal,T,4);
+      portal(c.x,c.y,60+80*k,pal,1,T);
+    }
     if (play) { for (const e of E) { if (e.dead) continue; const dx = c.x - e.x, dy = c.y - e.y, d = Math.hypot(dx, dy) || 1; if (d > R) continue; if (c.ult) { if (e.type < 4) e.hold = Math.max(e.hold || 0, .25); else e.sil = Math.max(e.sil, .5); if (k >= .55 && d > 150) { const f = (e.type === 4 ? 120 : 520) * dt; e.x += dx / d * Math.min(f, d - 150); e.y += dy / d * Math.min(f, d - 150); } } else { const f = (e.type === 4 ? 120 : 520) * dt; e.x += dx / d * Math.min(f, d); e.y += dy / d * Math.min(f, d); } }
       if (k >= 1) { for (const e of E) { if (e.dead) continue; const dx = e.x - c.x, dy = e.y - c.y; if (dx * dx + dy * dy < (R * (c.ult ? .45 : .5) + e.r) ** 2) { if (c.ult && e.type < 4) kill(e); else hit(e, sd() * (c.ult ? 10 : 5), c.x, c.y, 300); } }
-        shellFx(c.x, c.y, c.ult ? 420 : 260, pal, 1.6, 2); NV.push({ x: c.x, y: c.y, R: c.ult ? 500 : 300, t: 0, dur: .6, s: 2 }); addShock(c.x, c.y, 10, c.ult ? 1300 : 900, 1.4, .6); V.flash = Math.max(V.flash, c.ult ? 1 : .5); V.shake = Math.max(V.shake, c.ult ? 1.3 : .9); gush(c.x, c.y, pal, c.ult ? 80 : 40, 460); impact(c.x, c.y, .1, pal); sigImpact(c.x, c.y, c.ult ? 320 : 260, pal, !!c.ult); animStop(c.ult ? .12 : .08); animZoom(c.ult ? .1 : .07); snd.boom(); CR.splice(i, 1); } } }
+        if(c.ult) breakSpace();
+        else {
+          shellFx(c.x,c.y,260,pal,1.6,2); NV.push({x:c.x,y:c.y,R:300,t:0,dur:.6,s:2});
+          addShock(c.x,c.y,10,900,1,.6); V.flash=Math.max(V.flash,.5); V.shake=Math.max(V.shake,.9);
+          gush(c.x,c.y,pal,40,460); impact(c.x,c.y,.1,pal); sigImpact(c.x,c.y,260,pal);
+          animStop(.08); animZoom(.07); snd.boom();
+        }
+        CR.splice(i,1);
+      }
+    }
+  }
   // teleport flashes
   for (let i = TP.length - 1; i >= 0; i--) { const t = TP[i]; if (play) t.t += dt; const k = t.t / .5; if (k >= 1) { TP.splice(i, 1); continue; } portal(t.x, t.y, 60 * (1 - k * .5), pal, 1 - k, T); }
-  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); if(n.fracture) {
+      glassBlast(n,play);
+      if(p>=1) NV.splice(i,1);
+      continue;
+    }
+    ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
 }

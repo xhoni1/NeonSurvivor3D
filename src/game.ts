@@ -20,6 +20,7 @@ import { UD, beginUlt, seqTick, tickUlts, clearUlts } from './ults';
 import { snd } from './audio';
 import { ui } from './ui';
 import { PAL, palFromHex, makeTint } from './vfx';
+import { tickEfxGallery } from './efx';
 import { AB, VOID, VSTAGES, takeVoid, evolveVoid, resetVoid, keepVoid, tickVoid, vAbsorb } from './abyss';
 import { S, SWORD, SSTAGES, takeSword, evolveSword, resetSword, keepSword, tickSword, trySave } from './sword';
 import { D, DUST, DSTAGES, takeDust, evolveDust, resetDust, keepDust, tickDust, dAbsorb } from './dust';
@@ -146,7 +147,7 @@ function addXp(v: number) { /* also exposed as G.addXp for powers that grant XP 
 }
 G.addXp = addXp;
 function chargeFx(dt: number) {
-  const c = G.rdown ? G.c2 : 0; if (G.state !== 'play' || c < .25 || G.auto) return;
+  const c = G.rdown ? G.c2 : 0; if (G.state !== 'play' || c < .25 || G.auto || PG.on) return;   // Shadow Paragon draws its own Event Horizon charge
   const f = Math.min(1, c / 1.1), m = G.mainCol || 0xffffff, col = [((m >> 16) & 255) / 255 * 2.2 + .3, ((m >> 8) & 255) / 255 * 2.2 + .3, (m & 255) / 255 * 2.2 + .3]; const fx = ctx.fx;
   fx.gnd(P.x, P.y, 90 - 55 * f, col, .5 + .5 * f, 1, .3, 0, 0, 1.4); fx.gnd(P.x, P.y, 26 + 40 * f, col, .35 + .4 * f, 0, 0, 0, 0, 1);
   const a = Math.random() * TAU, r = 100 - 40 * f; fx.p(P.x + Math.cos(a) * r, 14, P.y + Math.sin(a) * r, -Math.cos(a) * r * 2.5, 20, -Math.sin(a) * r * 2.5, .4, 8, col, 2, 0);
@@ -219,6 +220,7 @@ export function update(dt: number, rdt: number) {
   { const play = G.state === 'play' && dt > 0; G.fire1 = G.fb1 > 0; G.spReq = G.fb2 > 0; G.fb1 -= dt; G.fb2 -= dt; if (play && !G.auto) { if (G.mdown) G.c1 = Math.min(3, G.c1 + dt); if (G.rdown) G.c2 = Math.min(1.5, G.c2 + dt); } }
   { let ta = G.aim; if (G.auto) { const n = nearest(P.x, P.y, 650); if (n) ta = { x: n.x, y: n.y }; } G.tgt = ta; }
   updateWeapons(dt); tickTfx(dt); tickClaws(dt); tickSword(dt); tickVoid(dt); tickSpace(dt); tickDust(dt); tickShrine(dt); tickMia(dt); tickAeth(dt); tickReaper(dt); tickParagon(dt); tickNullstar(dt); tickGd(dt); tickRmbx(dt, C.on ? 'claws' : S.on ? 'sword' : AB.on ? 'abyss' : SP.on ? 'space' : D.on ? 'dust' : SHR.on ? 'shrine' : ''); if (G.sandbox && G.sbPow === 'none') blankTick(dt); G.spReq = false; G.fire1 = false; G.dashReq = false; (G.cast as number[]).length = 0; chargeFx(dt); tickUlts(dt);
+  if (G.sandbox && G.aim) tickEfxGallery(G.aim.x, G.aim.y, G.pal || PAL.frost);
   if (G.sandbox) { const T = performance.now() * .001; fx.gnd(0, 0, 1100, [.5, .45, 1.2], .35, 1, 1, 0, 0, .3); void T; }
   // player ground glow
   fx.gnd(P.x, P.y, 34, [.15, .4, .7], .4, 0, 0, 0, 0, 1.2);

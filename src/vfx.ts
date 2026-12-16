@@ -16,7 +16,7 @@ export const PAL: Record<string, Pal> = {
   mia: { core: [2.0, .06, .3], mid: [.7, .01, .17], hot: [3.0, 2.0, 1.05] },
   shrine: { core: [2.3, .02, .1], mid: [.8, 0, .07], hot: [2.6, .5, .38] },
   nullstar: { core: [.95, 1.05, 1.35], mid: [.16, .18, .28], hot: [1.7, 1.8, 2.1] },
-  reaper: { core: [.45, 1.05, 2.4], mid: [.2, .18, .95], hot: [1.5, 1.9, 2.9] },
+  reaper: { core: [.85, .9, 1.45], mid: [.2, .17, .36], hot: [1.7, 1.8, 2.3] },   // void: nullstar's silver-white with only a trace of violet
   paragon: { core: [1.0, 1.15, 1.5], mid: [.22, .26, .4], hot: [1.6, 1.75, 2.1] },
   toxic: { core: [.4, 2.6, .5], mid: [.2, 1.5, .3], hot: [1.8, 2.8, 1.4] },
 };
@@ -92,12 +92,12 @@ export function tickStains(dt: number) {
 /** Sukuna-style cut. A white-hot hairline fires out instantly, the world gapes open along it (dark, red lips, sparks spitting off the edges),
  *  then it seals slowly and leaves a fading scar on the floor. One renderer shared by every Shrine attack. */
 const slashes: any[] = [];
-export function slash(x: number, y: number, a: number, len: number, w = 1) { if (slashes.length >= 90) slashes.shift(); slashes.push({ x, y, a, len, w, t: 0, life: .9, j: Math.random() * 9, sp: false }); }
+export function slash(x: number, y: number, a: number, len: number, w = 1, pl?: Pal) { if (slashes.length >= 90) slashes.shift(); slashes.push({ x, y, a, len, w, t: 0, life: .9, j: Math.random() * 9, sp: false, pl }); }
 export function clearSlashes() { slashes.length = 0; }
 export function tickSlashes(dt: number) {
-  const f = fx(), pal = PAL.shrine, N = 8;
+  const f = fx(), N = 8;
   for (let i = slashes.length - 1; i >= 0; i--) {
-    const s = slashes[i]; s.t += dt; const k = s.t / s.life; if (k >= 1) { slashes.splice(i, 1); continue; }
+    const s = slashes[i], pal = s.pl || PAL.shrine; s.t += dt; const k = s.t / s.life; if (k >= 1) { slashes.splice(i, 1); continue; }
     const c = Math.cos(s.a), sn = Math.sin(s.a), nx = -sn, nz = c;
     const grow = Math.min(1, s.t / .045), h = s.len / 2 * (1 - Math.pow(1 - grow, 3));                                  // hairline shoots out from the middle
     const open = s.t < .045 ? 0 : Math.sin(Math.min(1, (s.t - .045) / .16) * Math.PI / 2) * (1 - Math.max(0, (s.t - .22) / .55)); // opens fast, seals slowly
@@ -266,14 +266,29 @@ export function cosmicEye(x: number, y: number, R: number, a: number, pal: Pal, 
   if (Math.random() < .7) { const th = Math.random() * TAU, rr = R * Math.random(); f.p(x + Math.cos(th) * rr, 30 + Math.random() * 60, y + Math.sin(th) * rr, 0, 20, 0, .8, 18, pal.hot, 4, 0, 0, a); }
 }
 
-/** pair of feathered wings with a halo */
-export function wings(x: number, y: number, env: number, t: number, pal: Pal) {
-  for (const sd of [-1, 1]) for (let i = 0; i < 9; i++) {
-    const th = -.2 + i * .15, len = (120 + i * 18) * env, flap = Math.sin(t * 5) * .14; const pts: number[] = [];
-    for (let j = 0; j <= 9; j++) { const q = j / 9; const ang = th + flap * q; pts.push(x + sd * (12 + Math.cos(ang) * len * q), 28 + Math.sin(q * 2.2) * (74 - i * 4) * env, y + 8 + Math.sin(ang) * len * q * .9); }
-    stroke(pts, 20, 2, pal, .95 * env, .8, 2.2);
+/** pair of feathered wings: a glowing arm bone, two rows of curved feathers that ripple with the flap, a halo and drifting feathers. env = 0..1 size/opacity */
+export function wings(x: number, y: number, env: number, t: number, pal: Pal, halo = true) {
+  const f = fx(); if (env < .02) return; const N = 10, flap = Math.sin(t * 4.2), fl2 = Math.sin(t * 4.2 - .9);
+  f.p(x, 80, y, 0, 0, 0, .1, 260 * env, pal.mid, 0, 0, 0, .16 * env);
+  for (const sd of [-1, 1]) {
+    const rot = (u: number, v: number, lag: number) => { const a = (flap * .26 + .12) * (.4 + lag), dv = v - 58, c = Math.cos(a), s2 = Math.sin(a); return [u * c - dv * s2, 58 + u * s2 + dv * c, u]; };
+    const W = (u: number, v: number, lag: number): number[] => { const r = rot(u * env, 58 + (v - 58) * env, lag); return [x + sd * (10 + r[0]), 40 + (r[1] - 58) * .5, y + 6 + (58 - r[1]) * .95 + r[2] * .12 * (1 + flap * .35)]; };
+    const arm: number[] = []; for (let j = 0; j <= 10; j++) { const q = j / 10; arm.push(...W(6 + 170 * Math.pow(q, .85), 60 + 74 * Math.sin(q * Math.PI * .72), q)); }
+    f.rib(arm, 9, 3, pal.mid, .55 * env, 0, 1); f.rib(arm, 3.4, 1.2, pal.hot, .9 * env, 0, 1);
+    for (let k = 0; k < N; k++) {
+      const s0 = k / (N - 1), q0 = .12 + s0 * .88, au = 6 + 170 * Math.pow(q0, .85), av = 60 + 74 * Math.sin(q0 * Math.PI * .72);
+      const phi = .42 - s0 * 1.62 + fl2 * .1 * (1 - s0), L = 175 - s0 * 78 + Math.sin(k * 2.1) * 6, bend = .5 - s0 * .25;
+      const pts: number[] = []; for (let j = 0; j <= 7; j++) { const q = j / 7, a = phi - bend * q * q; pts.push(...W(au + Math.cos(a) * L * q, av + Math.sin(a) * L * q * 1.05 - q * q * 16, q0 + q * .5)); }
+      stroke(pts, 20 - s0 * 5, 2, pal, .95 * env, .85, 2.3);
+      const cv: number[] = []; for (let j = 0; j <= 4; j++) { const q = j / 4, a = phi + .1 - bend * q * q * .8; cv.push(...W(au + Math.cos(a) * L * .46 * q, av + Math.sin(a) * L * .46 * q - 6, q0 + q * .3)); }
+      f.rib(cv, 8, 1.4, [0, 0, 0], .9 * env, 4, 1); f.rib(cv, 2, .8, pal.core, .55 * env, 0, 1);
+      if (k % 3 === 0 && Math.random() < .5) { const tp = pts.length - 3; f.p(pts[tp], pts[tp + 1], pts[tp + 2], rnd(-30, 30), rnd(-20, 30), rnd(-30, 30), .55, 7, pal.hot, 4, 1, 0, .8 * env); }
+    }
+    if (Math.random() < .5 * env) { const q = Math.random(), p = W(40 + q * 150, 60 + q * 40, q); f.p(p[0], p[1], p[2], sd * rnd(10, 50), rnd(-10, 20), rnd(-20, 20), 1.6, 10, pal.core, 4, 1.5, -30, .7 * env); }
   }
-  const h: number[] = []; for (let j = 0; j <= 24; j++) { const aa = j / 24 * TAU + t * 2; h.push(x + Math.cos(aa) * 28, 82, y + Math.sin(aa) * 28); } glow(h, 5, 5, pal.hot, env);
+  if (!halo) return;
+  const h: number[] = []; for (let j = 0; j <= 28; j++) { const aa = j / 28 * TAU + t * 1.6; h.push(x + Math.cos(aa) * 30 * env, 92 * env + 8, y + Math.sin(aa) * 30 * env); } glow(h, 4, 4, pal.hot, env);
+  const h2: number[] = []; for (let j = 0; j <= 28; j++) { const aa = j / 28 * TAU - t * 1.1; h2.push(x + Math.cos(aa) * 44 * env, 92 * env + 8, y + Math.sin(aa) * 44 * env); } glow(h2, 2, 2, pal.core, .5 * env);
 }
 
 /** rotating sigil mark under a target (curse / lock-on) */
@@ -460,15 +475,45 @@ const rnd2 = (s: number) => (Math.random() - .5) * 2 * s * .8;
 
 
 // ---------------- Null Star style: hairlines, specks, mist, black four-point stars ----------------
+/** Soft ink silhouette with a narrow silver filament. Widths are in world units. */
+export function starRay(path: number[], w: number, tip: number, al: number) {
+  if (al <= 0 || w <= 0) return;
+  const f = fx(), ink = [0, 0, 0], silver = PAL.nullstar.hot;
+  f.rib(path, w * 2.1, tip * 2, ink, .2 * al, 4);
+  f.rib(path, w * 1.45, tip * 1.4, ink, .42 * al, 4);
+  for (let i = 0; i < 3; i++) f.rib(path, w, tip, ink, .96 * al, 4);
+  f.rib(path, Math.min(w, 12), Math.min(tip, 7), silver, .12 * al);
+  f.rib(path, 3.6, 1.6, silver, .27 * al);
+  f.rib(path, 1.2, .45, silver, .8 * al);
+}
+
 /** a four-point sparkle */
 export function glint(x: number, h: number, y: number, size: number, al = 1, pl: Pal = PAL.nullstar) { const f = fx(); f.p(x, h, y, 0, 0, 0, .1, size, pl.hot, 4, 0, 0, al); f.p(x, h, y, 0, 0, 0, .1, size * .32, [2.2, 2.3, 2.6], 0, 0, 0, .9 * al); }
-/** the Null Star: a black four-pointed star with a thin white cross-flare */
+/** the Null Star, built like a stacked annihilation beam: four arms, each a wide colour glow, a torn black edge on both sides, a white-hot core, crackling arcs and flying chips, around a black star at the centre */
 export function nullStar(x: number, y: number, h: number, R: number, al = 1, t = 0, pl: Pal = PAL.nullstar) {
-  const f = fx(); f.p(x, h, y, 0, 0, 0, .1, R * 2.2, pl.mid, 0, 0, 0, .22 * al);
-  for (const [ax, az] of [[1, 0], [0, 1]]) f.rib([x - ax * R * 7, h, y - az * R * 7, x, h, y, x + ax * R * 7, h, y + az * R * 7], 3.2, 3.2, pl.hot, .75 * al, 0, 1.3);
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * .15, tp = R * 1.7; f.rib([x, h, y, x + Math.cos(a) * tp * .5, h, y + Math.sin(a) * tp * .5, x + Math.cos(a) * tp, h, y + Math.sin(a) * tp], R * .55, .5, [0, 0, 0], .98 * al, 4, 1); }
-  const ring: number[] = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push(x + Math.cos(a) * R * .5, h, y + Math.sin(a) * R * .5); } f.rib(ring, 2.4, 2.4, pl.hot, .55 * al, 0, 0);
-  glint(x, h, y, R * .9, al, pl);
+  const f = fx(), pulse = .92 + .08 * Math.sin(t * 6), tq = Math.floor(t * 14), WH = [2.6, 2.6, 2.9], L = R * 6;
+  const nz = (i: number, k: number) => { const v = Math.sin(i * 91.7 + k * 13.1 + tq * 7.3) * 43758.5; return v - Math.floor(v); };
+  f.p(x, h, y, 0, 0, 0, .1, R * 4.5, pl.mid, 0, 0, 0, .03 * al); f.p(x, h, y, 0, 0, 0, .1, R * 2.2, pl.mid, 0, 0, 0, .05 * al);
+  for (let k = 0; k < 4; k++) {
+    const ang = k * Math.PI / 2 + t * .06, c = Math.cos(ang), s2 = Math.sin(ang), px = -s2, pz = c, N = 18;
+    const P = (q: number, lat: number) => { const w = Math.sin(q * 8 - t * 5 + k) * R * .1 * q; const d = R * .5 + L * q; return [x + c * d + px * (w + lat), h, y + s2 * d + pz * (w + lat)]; };
+    const mk = (lat: (q: number) => number) => { const o: number[] = []; for (let j = 0; j <= N; j++) { const q = j / N; o.push(...P(q, lat(q))); } return o; };
+    const spine = mk(() => 0);
+    f.rib(spine, R * 2.65, R * .55, [0,0,0], .24 * al, 4, 0);
+    for (let d = 0; d < 3; d++) f.rib(spine, R * 1.5, R * .34, [0,0,0], al, 4, 0);
+    for (const sd of [-1, 1]) f.rib(mk(q => sd * R * (.62 * (1 - q * .5) + (nz(k * 40 + sd * 7, q * 30 | 0) - .5) * .3)), R * .26, R * .04, [0, 0, 0], .95 * al, 4, 1); // torn edges
+    for (const sd of [-1, 1]) f.rib(mk(q => sd * R * .3 * (1 - q * .7)), R * .06, R * .01, [2.2, 2.2, 2.5], .8 * al, 0, 1);
+    f.rib(spine, R * .48, R * .08, pl.hot, .18 * al, 0, 1);
+    f.rib(spine, R * .105, R * .012, WH, .88 * al, 0, 1);
+    for (let j = 0; j < 2; j++) { const q1 = Math.random() * .8, q2 = Math.min(1, q1 + .15 + Math.random() * .3), a1 = P(q1, (Math.random() - .5) * R * .5), a2 = P(q2, (Math.random() - .5) * R * .9); f.bolt(a1[0], h, a1[2], a2[0], h, a2[2], 1.6, [2.2, 2.3, 2.9], .85 * al, R * .22, 6, false); }
+    for (let n = 0; n < 7; n++) { const q = Math.random() * Math.random(), p = P(q, rnd(-R * .4, R * .4)), r2 = Math.random(), out = rnd(30, 200);
+      f.p(p[0], h + rnd(-4, 8), p[2], c * out + px * rnd(-70, 70), rnd(0, 40), s2 * out + pz * rnd(-70, 70), rnd(.5, 1.3), r2 < .5 ? rnd(5, 12) : rnd(2, 4), r2 < .25 ? WH : r2 < .7 ? pl.hot : pl.core, r2 < .5 ? 0 : (r2 < .8 ? 1 : 2), .6, 0, (r2 < .5 ? .6 : .95) * al); }
+  }
+  for (let n = 0; n < 6; n++) { const a = Math.random() * TAU, sp = rnd(40, 220); f.p(x, h, y, Math.cos(a) * sp, rnd(-10, 30), Math.sin(a) * sp, rnd(.5, 1.1), rnd(3, 9), n % 2 ? WH : pl.hot, n % 3 ? 0 : 2, 1.2, 0, .8 * al); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4 + Math.PI / 8 - t * .2, tp = R * 1.5 * pulse; f.rib([x, h, y, x + Math.cos(a) * tp * .5, h, y + Math.sin(a) * tp * .5, x + Math.cos(a) * tp, h, y + Math.sin(a) * tp], R * .45, .3, [0, 0, 0], .95 * al, 4, 1); }
+  const ring: number[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * TAU; ring.push(x + Math.cos(a) * R * .55, h, y + Math.sin(a) * R * .55); } f.rib(ring, R * .05, R * .05, pl.hot, .75 * al, 0, 0);
+  for (let i = 0; i < 5; i++) { const a = t * (.9 + i * .07) + i * 1.25, rr = R * (1.1 + .2 * Math.sin(t * 2 + i)); glint(x + Math.cos(a) * rr, h, y + Math.sin(a) * rr, R * (.1 + .04 * (i % 3)), .8 * al, pl); }
+  glint(x, h, y, R * .6 * pulse, .75 * al, pl);
 }
 /** rune compass on the floor: rune rings, tick marks, a diamond frame and star glints at the cardinal points */
 export function runeCompass(x: number, y: number, R: number, al = 1, t = 0, pl: Pal = PAL.nullstar) {

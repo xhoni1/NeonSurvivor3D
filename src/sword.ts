@@ -6,10 +6,10 @@ import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
 import { spawnGd, preloadGd } from './gdfx';
-import { sigImpact } from './sig';
-import { animPose, animKick, animZoom, animStop } from './anim';
+import { sigImpact, sigGash, sigScar, sigFeathers, sigRays } from './sig';
+import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
 import { bigRmb } from './rmbx';
-import { PAL, crescent, sword, swordUp, spikes, ringBurst, gush, sigil, pop, beam, trail, impact, tickImpact, splat, lensPulse, lens, shellFx, runeRing, plasma } from './vfx';
+import { PAL, crescent, sword, swordUp, spikes, ringBurst, gush, sigil, pop, beam, trail, impact, tickImpact, splat, lensPulse, lens, shellFx, plasma } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
 const pal = PAL.dawn;
@@ -70,9 +70,217 @@ function special() { infuse(2); animPose('rise');
   snd.boom();
 }
 export function startSwordUlt() {
-  let tx = AP.x, ty = AP.y; const dx = tx - P.x, dy = ty - P.y, l = Math.hypot(dx, dy); if (l > 300) { tx = P.x + dx / l * 300; ty = P.y + dy / l * 300; }
-  BC.push({ x: tx, y: ty, t: 0, fall: .8, dur: 4, R: 640, d: sd() * 8, landed: false, tk: 0, s: 5, k: 3.4, big: true });
+  // Aim rotates the cut, but the wielder carries the sword and the damage field.
+  const axis = Math.atan2(AP.y-P.y, AP.x-P.x) + Math.PI/2;
+  animPose('rise', axis - Math.PI/2); animZoom(.04);
+  snd.tone(245,980,.76,.07,'triangle'); snd.noise(.75,.075,260,4300);
+  BC.push({ x: P.x, y: P.y, t: 0, fall: .8, dur: 4, R: 640, d: sd() * 8, landed: false, tk: 0, axis, big: true });
 }
+// The Sword That Never Was. The hilt and fragments share one world-space anchor.
+const gold = [2.1, 1.32, .49];
+function dawnEdge(path: number[], w: number, tip: number, alpha: number) {
+  const f = ctx.fx;
+  f.rib(path, w*1.7, tip*1.7, pal.mid, .15*alpha);
+  f.rib(path, w*1.35, tip*1.35, [0,0,0], .42*alpha, 4);
+  for (let k=0; k<2; k++) f.rib(path, w, tip, [0,0,0], .97*alpha, 4);
+  f.rib(path, 6, 2, pal.core, .18*alpha);
+  f.rib(path, 1.8, .6, pal.hot, .84*alpha);
+}
+
+function drawDawnSword(b: any) {
+  const f = ctx.fx, t = b.t, u = Math.min(1,t/b.fall);
+  const join = Math.min(1,u/.65), drop = Math.max(0,(u-.65)/.35);
+  const lift = 218*(1-drop**3), a = Math.min(1,t*7);
+  const breakUp = Math.min(1,Math.max(0,(t-3.12)/.7));
+  const hilt = 378 + lift, x = b.x, y = b.y;
+  // Alternating pieces fly in from opposite sides, then peel away from the tip upwards.
+  for (let j=0; j<7; j++) {
+    const side = j%2 ? 1 : -1, v = Math.min(1, Math.max(0,breakUp*2-j/6));
+    const offset = side*((1-join)**2*(142+j*17) + v*v*(164+12*j));
+    const h = lift + j*54 + v*110, w = 12 + j*5, alpha = a*(1-v);
+    if (alpha <= 0) continue;
+    const cx = x+offset, tilt = side*(v+(1-join))*27;
+    dawnEdge([cx-tilt,h,y,cx+tilt,h+54,y],w,w+5,alpha);
+    for (const s of [-1,1]) {
+      const edge = [cx-tilt+s*w*.5,h,y,cx+tilt+s*(w+5)*.5,h+54,y];
+      f.rib(edge, 4,4,pal.core,.22*alpha);
+      f.rib(edge, 1.4,1.4,s<0 ? gold : pal.hot,.91*alpha);
+    }
+  }
+  const guard = a*(1-breakUp);
+  if (guard > 0) {
+    dawnEdge([x,hilt,y,x,hilt+61,y],14,8,guard);
+    for (const side of [-1,1]) {
+      // Swept quillons unfurl into two fans of feathers on impact.
+      const spread = .48 + .52*Math.min(1, Math.max(0,(t-b.fall)*5));
+      for (let j=0;j<5;j++) {
+        const path: number[] = [], length = (302-j*37)*spread;
+        for (let k=0;k<=6;k++) {
+          const v=k/6;
+          path.push(x+side*length*v,hilt-34*v+(105-j*47)*v*v,y+10*v);
+        }
+        dawnEdge(path,14,1,guard*.88);
+      }
+    }
+    f.p(x,hilt,y,0,0,0,.08,42,gold,4,0,0,guard);
+  }
+  if (u < 1) {
+    const r = 235-190*drop;
+    for (let j=0;j<8;j++) {
+      const angle = b.axis+j*TAU/8, c=Math.cos(angle), s=Math.sin(angle);
+      dawnEdge([x+c*r,8,y+s*r,x+c*(r+65),8,y+s*(r+65)],10,.5,a*.72);
+    }
+    lens(x,y,170,.45*u,true);
+  } else {
+    // A thin pulse travels from the buried tip each time the beacon deals damage.
+    const p = Math.min(1,Math.max(0,1-b.tk/.4));
+    f.gnd(x,y,50+245*p,pal.core,.34*(1-p),1,.09,0,0,1);
+    for (let j=0;j<16;j++) {
+      const angle = j*TAU/16, r=b.R;
+      f.p(x+Math.cos(angle)*r,8,y+Math.sin(angle)*r,0,0,0,.08,10,gold,4,0,0,.62*guard);
+    }
+  }
+}
+
+// The seven fragments ignite together. These echoes are visual only and follow the wielder.
+function dawnBlast(n: any, play: boolean) {
+  const f = ctx.fx, x = P.x, y = P.y, t = n.t;
+  const sat = (v: number) => Math.min(1, Math.max(0,v));
+  const core = (1-sat(t/.72))**2, expand = 1-(1-sat(t/.44))**3;
+  if (core > 0) {
+    // A hollow incandescent shell and vertical jet leave the player visible.
+    f.orb(x, 26, y, 32+320*expand, pal.core, .46*core, 2, t, 4);
+    f.pil(x,y,42+78*expand,1250,pal.core,.51*core,t,2);
+    f.pil(x,y,24,1400,gold,.72*core,t,4);
+    f.gnd(x,y,210+240*expand,pal.mid,.45*core,0,0,0,0,1);
+    for (let j=0;j<28;j++) {
+      const a = n.axis+j*TAU/28, c = Math.cos(a), s = Math.sin(a);
+      const r = (j%2 ? 585 : 920)*expand+60, h = 34+(j%4)*58;
+      const path = [x+c*46,22,y+s*46,x+c*r*.52,h*.6,y+s*r*.52,x+c*r,h,y+s*r];
+      f.rib(path,27,1,pal.mid,.29*core);
+      f.rib(path,6,.4,j%2 ? gold : pal.hot,.89*core);
+    }
+  }
+  for (let j=0; j<3; j++) {
+    const elapsed=t-j*.16;
+    if (elapsed<0 || elapsed>=1.12) continue;
+    const u=elapsed/1.12, r=24+(1110-j*170)*(1-(1-u)**3), a=(1-u)**1.7;
+    const col=j===1 ? gold : pal.core;
+    f.gnd(x,y,r,col,a*.78,1,.12,0,0,1.4);
+    const rim: number[]=[];
+    for(let k=0;k<=72;k++){
+      const angle=k*TAU/72, rr=r*(1+.018*Math.sin(angle*12+t*16));
+      rim.push(x+rr*Math.cos(angle),12+24*Math.sin(angle*7+t*8)**2,y+rr*Math.sin(angle));
+    }
+    f.rib(rim,36,36,pal.mid,.24*a);
+    f.rib(rim,4,4,col,.85*a);
+    if(play && !n.fired[j]) {
+      n.fired[j]=true;
+      if(j>0) {
+        addShock(x,y,35,1550-j*210,.92,.64);
+        snd.tone(110-j*18,32,.64,.14,'sine'); snd.noise(.45,.075,1550,110);
+        V.shake=Math.max(V.shake,.82-j*.15);
+      }
+      for(let k=0;k<88;k++){
+        const angle=k*TAU/88+j, c=Math.cos(angle), s=Math.sin(angle);
+        const speed=rnd(340,1150), r0=32+95*j;
+        f.p(x+c*r0,12,y+s*r0,c*speed,rnd(50,450),s*speed,rnd(.65,1.45),
+          rnd(6,18),k%3 ? col : pal.hot,k%2 ? 2 : 5.45,.64,-710,.83);
+      }
+    }
+  }
+  // Two staggered ranks of seven blades strike the perimeter, then dissolve into sparks.
+  for(let i=0;i<14;i++){
+    const a=n.axis+(i+.5)*TAU/14, c=Math.cos(a), s=Math.sin(a);
+    const elapsed=t-.12-(i%2)*.19, r=i%2 ? 532 : 328;
+    if(elapsed<=0) continue;
+    const fall=sat(elapsed/.31), al=sat(elapsed*10)*sat((1.21-elapsed)/.58);
+    if(al<=0) continue;
+    const bx=x+c*r, by=y+s*r, h=6+490*(1-fall*fall);
+    const dx=c*65, dy=s*65, top=h+205+55*Math.cos(i*4);
+    dawnEdge([bx,h,by,bx+dx,top,by+dy],1,24,al);
+    dawnEdge([bx+dx-s*40,top,by+dy+c*40,bx+dx,top-9,by+dy,bx+dx+s*40,top,by+dy-c*40],7,7,al);
+    if(fall===1) {
+      const flash=sat(1-(elapsed-.31)/.42);
+      f.gnd(bx,by,99,[0,0,0],.74*al,3,0,i,0,1);
+      f.pil(bx,by,32,480,pal.core,.55*flash,t,i);
+      if(play && !n.landed[i]){
+        n.landed[i]=true;
+        sigGash(bx-92*c,by-92*s,bx+126*c,by+126*s,pal,14);
+        f.burst(bx,12,by,15,380,.66,9,gold,2,.8);
+      }
+    }
+  }
+}
+
+// The empty blade leaves a single fissure perpendicular to the original aim.
+function horizonCut(b: any, play: boolean) {
+  const t = b.t-3.12;
+  if (t < 0) return;
+  const c = Math.cos(b.axis), s = Math.sin(b.axis), f = ctx.fx;
+  if (play && !b.chime) {
+    b.chime = true; snd.tone(1320,660,.72,.055,'sine'); snd.whoosh();
+  }
+  if (t < .52) {
+    const u=t/.52;
+    f.gnd(b.x,b.y,90+230*u,[0,0,0],.78*u,3,0,4,0,1);
+    for(let i=0;i<36;i++){
+      const a=i*2.39996, r=24+(1-u*u)*(280+80*Math.sin(i*7));
+      const cx=Math.cos(a), sy=Math.sin(a), l=16+86*u;
+      f.rib([b.x+cx*r,18,b.y+sy*r,b.x+cx*(r+l),18,b.y+sy*(r+l)],3,.5,i%3 ? gold : pal.hot,u*.88);
+    }
+  }
+  if (play && t >= .52 && !b.split) {
+    b.split = true;
+    // A single radial detonation at the instant the horizon opens.
+    for (const e of E) {
+      if (!e.dead && (e.x-b.x)**2 + (e.y-b.y)**2 < (b.R+e.r)**2)
+        hit(e,b.d*.75,b.x,b.y,420,false);
+    }
+    animPose('burst'); animStop(.11); animZoom(.105); animSlow(.42,.42);
+    NV.push({ dawn:true, t:0, dur:1.62, axis:b.axis, fired:[], landed:[] });
+    sigScar(b.x,b.y,300,pal,true);
+    V.flash=Math.max(V.flash,.42);
+    snd.tone(78,28,1.12,.22,'sine');
+    addShock(b.x,b.y,12,1550,1.55,.65);
+    sigRays(b.x,b.y,315,pal,.82);
+    V.shake = Math.max(V.shake,1.16);
+    sigFeathers(b.x,b.y,260,18,pal,1.75);
+    lensPulse(b.x,b.y,880,1.18,.82,true);
+    snd.tone(145,36,.62,.2,'sine'); snd.noise(.5,.12,3600,145);
+    for (const side of [-1,1]) {
+      sigGash(b.x,b.y,b.x+c*side*b.R,b.y+s*side*b.R,pal,25);
+      for (let j=0;j<42;j++) {
+        const r = rnd(22,b.R)*side, v = rnd(-130,130);
+        f.p(b.x+c*r,8,b.y+s*r,-s*v,rnd(85,365),c*v,rnd(.5,1.15),rnd(6,18),
+            j%3 ? pal.core : gold, j%2 ? 5.4 : 2,.62,-590,.9);
+      }
+    }
+  }
+  const p = Math.min(1,Math.max(0,(t-.52)/.36)), width = 5+94*Math.sin(Math.PI*Math.sqrt(p));
+  const reach = b.R*Math.min(1,t/.52)*(1+.55*p), alpha = Math.min(1,t*6,1-p);
+  if (reach < 1 || alpha <= 0) return;
+  if (p > 0) {
+    const r = b.R*(1-(1-p)**3);
+    f.gnd(b.x,b.y,r,pal.core,.56*alpha,1,.08,0,0,1);
+    // The two halves of the horizon shear apart like a pair of wings.
+    for (const side of [-1,1]) for (let i=-4; i<=4; i++) {
+      const angle = b.axis + i*.145, length = reach*(1-.1*Math.abs(i))*side;
+      const dx = Math.cos(angle)*length, dy = Math.sin(angle)*length;
+      dawnEdge([b.x+c*side*46,10,b.y+s*side*46,b.x+dx*.52,18,b.y+dy*.52,
+        b.x+dx,24+Math.abs(i)*29*p,b.y+dy], 15, .6, alpha*.7);
+    }
+  }
+  for (const side of [-1,1]) {
+    const dx=c*side*reach, dz=s*side*reach;
+    dawnEdge([b.x,12,b.y,b.x+dx*.5,14,b.y+dz*.5,b.x+dx,12,b.y+dz],width,.6,alpha);
+    for (const edge of [-1,1]) {
+      const offset = edge*width*.48;
+      f.rib([b.x-s*offset,14,b.y+c*offset,b.x+dx,14,b.y+dz],2,.6,gold,alpha);
+    }
+  }
+}
+
 function blink() {
   let vx = P.vx, vy = P.vy; if (Math.hypot(vx, vy) < 30) { vx = AP.x - P.x; vy = AP.y - P.y; } const n = Math.hypot(vx, vy) || 1; const dx = vx / n, dy = vy / n, D = 310; const x0 = P.x, y0 = P.y;
   for (const e of E) { if (e.dead) continue; const ex = e.x - x0, ey = e.y - y0; const pr = ex * dx + ey * dy; if (pr < -20 || pr > D + e.r) continue; const lat = Math.abs(-ex * dy + ey * dx); if (lat < e.r + 38) hit(e, sd() * 1.5, x0, y0, 160); }
@@ -150,18 +358,40 @@ export function tickSword(dt: number) {
     if (play && !t.done && t.t > .2) { t.done = true; for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (t.R + e.r) ** 2) { hit(e, sd() * .7, P.x, P.y, 90); e.sil = Math.max(e.sil, 1.5); } } }
     if (t.t >= t.dur) TD.splice(i, 1); }
   // novas (dawnbreak / beacon landings)
-  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt;
+    if (n.dawn) {
+      dawnBlast(n,play);
+      if (n.t >= n.dur) NV.splice(i,1);
+      continue;
+    }
+    const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
   // beacons: a sword falls, lands in a burst of light, stays planted for a while
   for (let i = BC.length - 1; i >= 0; i--) { const b = BC[i]; if (play) b.t += dt; if (b.t < 0) { sigil(b.x, b.y, 30, pal, .4, b.s, T); continue; }
-    const k = b.k, len = 190 * k;
-    if (b.t < b.fall) { const u = b.t / b.fall; sigil(b.x, b.y, b.R * (.4 + .6 * u), pal, .35 + .5 * u, b.s, T * 2); swordUp(b.x, b.y, 620 * Math.pow(1 - u, 2), len, pal, .6 + .4 * u, k, T);
-      if (b.big) { lens(b.x, b.y, b.R * .9, .7 * u); runeRing(b.x, b.y, b.R * .6, .3 + .5 * u, pal, T, 12, b.s); fx.pil(b.x, b.y, 40 + 60 * u, 900, pal.core, .25 * u, T, 5); if (Math.random() < .8) { const a = Math.random() * TAU, r = b.R * Math.random(); fx.p(b.x + Math.cos(a) * r, 700 * (1 - u) * Math.random(), b.y + Math.sin(a) * r, 0, -200, 0, .6, 16, pal.hot, 4, 0, 0, u); } } }
-    else { if (!b.landed && play) { b.landed = true; if (b.k === 1 && !b.rain) { b.rain = 1; spawnGd('celestial-arrow-rain', b.x, b.y, { r: 330, color: '#ffe3a0', speed: 1.1, max: 2 }); } sigImpact(b.x, b.y, b.R, pal, !!b.big); animStop(b.big ? .1 : .05); animZoom(b.big ? .08 : .04);
+    const k = b.k ?? 1, len = 190 * k;
+    if (b.big) { b.x = P.x; b.y = P.y; drawDawnSword(b); }
+    if (b.t < b.fall) { if (!b.big) { const u = b.t / b.fall; sigil(b.x, b.y, b.R * (.4 + .6 * u), pal, .35 + .5 * u, b.s, T * 2); swordUp(b.x, b.y, 620 * Math.pow(1 - u, 2), len, pal, .6 + .4 * u, k, T); } }
+
+    else { if (!b.landed && play) { b.landed = true; if (b.k === 1 && !b.rain) { b.rain = 1; spawnGd('celestial-arrow-rain', b.x, b.y, { r: 330, color: '#ffe3a0', speed: 1.1, max: 2 }); } sigImpact(b.x, b.y, b.R, pal); animStop(b.big ? .1 : .05); animZoom(b.big ? .08 : .04);
         for (const e of E) { if (e.dead) continue; const dx = e.x - b.x, dy = e.y - b.y; if (dx * dx + dy * dy < (b.R + e.r) ** 2) { hit(e, b.d, b.x, b.y, 260, false); if (e.type < 4) e.hold = Math.max(e.hold || 0, .9); else e.sil = Math.max(e.sil, 1); } }
-        NV.push({ x: b.x, y: b.y, R: b.R * 1.15, t: 0, dur: .6, s: b.s }); addShock(b.x, b.y, 10, b.big ? 1300 : 650, b.big ? 1.6 : 1, .6); V.shake = Math.max(V.shake, b.big ? 1.2 : .6); gush(b.x, b.y, pal, b.big ? 70 : 30, b.big ? 520 : 340); splat(b.x, b.y, b.R * .6, pal); impact(b.x, b.y, b.big ? .13 : .08, pal); snd.boom(); if (b.big) { V.flash = 1; shellFx(b.x, b.y, b.R * .9, pal, 2.2, 3); lensPulse(b.x, b.y, b.R * 1.6, 1.2, .9); for (let q = 0; q < 36; q++) { const a = Math.random() * TAU, sp = 220 + Math.random() * 420; fx.p(b.x, 14, b.y, Math.cos(a) * sp, 80 + Math.random() * 260, Math.sin(a) * sp, 1.4, 14 + Math.random() * 16, pal.hot, 5 + Math.random() * .95, .6, -260, 1); if (q < 18) fx.p(b.x, 20, b.y, Math.cos(a) * sp * .7, 60 + Math.random() * 120, Math.sin(a) * sp * .7, 1, 22, pal.hot, 4, .5, 0, 1); } } }
-      const live = Math.max(0, Math.min(1, (b.dur - b.t) * 2));
-      swordUp(b.x, b.y, 0, len * .7, pal, live, k, T); sigil(b.x, b.y, b.R, pal, .6 * live, b.s, T * .5);
-      if (b.big) { runeRing(b.x, b.y, b.R * .62, .75 * live, pal, T, 12, b.s); lens(b.x, b.y, b.R * .7, .35 * live); const grow = Math.min(1, (b.t - b.fall) * 2.5); if (b.t - b.fall < 1.6) for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + b.s; plasma(b.x, 6, b.y, b.x + Math.cos(a) * b.R * (.35 + .6 * grow), 6, b.y + Math.sin(a) * b.R * (.35 + .6 * grow), 12, pal, live, 40, 1); } if (Math.random() < .7) { const a = Math.random() * TAU, r = Math.random() * b.R * .8; fx.p(b.x + Math.cos(a) * r, 6, b.y + Math.sin(a) * r, 0, 120 + Math.random() * 120, 0, 1.2, 14, pal.hot, 4, .5, 0, live); } } fx.pil(b.x, b.y, 18 * k, 700, pal.core, .22 * live, 0, 3); spikes(b.x, b.y, b.R * .75, b.big ? 18 : 10, Math.min(1, (b.t - b.fall) * 3), pal, b.s, 90, true, live);
+        if (b.big) {
+          animPose('stomp'); animKick(b.axis-Math.PI/2,10);
+          sigRays(b.x,b.y,290,pal,.74); sigFeathers(b.x,b.y,240,14,pal,1.2);
+          addShock(b.x,b.y,10,1300,1.4,.6); lensPulse(b.x,b.y,460,.9,.62);
+          V.shake = Math.max(V.shake,1.05);
+          gush(b.x,b.y,pal,44,480); snd.boom(); snd.tone(740,554,.85,.07,'sine');
+        } else {
+          NV.push({ x:b.x, y:b.y, R:b.R*1.15, t:0, dur:.6, s:b.s });
+          addShock(b.x,b.y,10,650,1,.6); V.shake = Math.max(V.shake,.6);
+          gush(b.x,b.y,pal,30,340); splat(b.x,b.y,b.R*.6,pal); impact(b.x,b.y,.08,pal); snd.boom();
+        }
+      }
+      if (b.big) horizonCut(b,play);
+      else {
+        const live = Math.max(0, Math.min(1, (b.dur - b.t) * 2));
+        swordUp(b.x, b.y, 0, len * .7, pal, live, k, T); sigil(b.x, b.y, b.R, pal, .6 * live, b.s, T * .5);
+        fx.pil(b.x,b.y,18*k,700,pal.core,.22*live,0,3);
+        spikes(b.x,b.y,b.R*.75,10,Math.min(1,(b.t-b.fall)*3),pal,b.s,90,true,live);
+      }
       if (play) { b.tk -= dt; if (b.tk <= 0) { b.tk = .4; for (const e of E) { if (e.dead) continue; const dx = e.x - b.x, dy = e.y - b.y; if (dx * dx + dy * dy < (b.R + e.r) ** 2) { e.sil = Math.max(e.sil, .6); hit(e, b.d * .12, b.x, b.y, 0, false); } } } }
       if (!b.big && b.t > b.dur - .6) { const w = (b.t - (b.dur - .6)) / .6; fx.gnd(b.x, b.y, b.R * (1.15 - .85 * w), pal.hot, .5 + .5 * w, 1, .3, 0, 0, 1.3); fx.p(b.x, 30 + 60 * w, b.y, 0, 0, 0, .1, 60 + 120 * w, pal.hot, 0, 0, 0, .5 * w); lens(b.x, b.y, b.R * .8, .3 * w); }  // the beacon swells before it bursts
       if (b.t >= b.dur) {
@@ -169,5 +399,5 @@ export function tickSword(dt: number) {
           shellFx(b.x, b.y, R * .9, pal, 1.5, b.s); lensPulse(b.x, b.y, R * 1.5, 1, .7); addShock(b.x, b.y, 10, 900, 1.2, .55); V.shake = Math.max(V.shake, .8); V.flash = Math.max(V.flash, .35); gush(b.x, b.y, pal, 50, 460); snd.boom();
           for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + b.s; plasma(b.x, 8, b.y, b.x + Math.cos(a) * R * .9, 8, b.y + Math.sin(a) * R * .9, 12, pal, 1, 36, 1); }
           for (let q = 0; q < 24; q++) { const a = Math.random() * TAU, sp = 200 + Math.random() * 380; fx.p(b.x, 14, b.y, Math.cos(a) * sp, 60 + Math.random() * 200, Math.sin(a) * sp, 1.1, 12 + Math.random() * 12, pal.hot, 5 + Math.random() * .95, .6, -240, 1); if (q < 12) fx.p(b.x, 20, b.y, Math.cos(a) * sp * .6, 50 + Math.random() * 100, Math.sin(a) * sp * .6, .9, 22, pal.hot, 4, .5, 0, 1); } }
-        pop(b.x, b.y, b.R * .5, pal, .4); BC.splice(i, 1); } } }
+        if (!b.big) pop(b.x, b.y, b.R * .5, pal, .4); BC.splice(i, 1); } } }
 }

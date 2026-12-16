@@ -1,5 +1,7 @@
 import { fuseCast as infuse } from './fuse';
 import { techFx } from './tfx';
+import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
+import { sigImpact, sigGash, sigScar, sigBlink } from './sig';
 // Shadow Paragon — domain: null substrate. A living-ink assassin: black tendrils, a null halo, hairline white cracks.
 // Core mechanic: NULL MARKS. Fists, beams and grips stack marks on enemies (up to 3); every Paragon hit does +20% per mark and
 // Silent Collapse, Null Crush and the ultimate cash them in. Dash (5) and block (4) are unlocked from the start.
@@ -29,7 +31,7 @@ const FREE = [4, 5];   // block and dash are unlocked from the start
 export const PG: any = { on: false, st: 0, mast: 0, cd: 0, sp: 0, k: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], mx: [0, .5, .65, 6, 8, 3, 9, 10, 11, 15], ult: 0, halo: 0, hp: 0, abs: 0 };
 const FS: any[] = [], BM: any[] = [], GR: any[] = [], SW: any[] = [], CO: any[] = [], CR: any[] = [], DR: any[] = [], ST: any[] = [], NV: any[] = [], UL: any[] = [];
 
-function soft() { PG.cd = PG.sp = PG.ult = PG.halo = PG.hp = PG.abs = 0; for (let i = 0; i < 10; i++) PG.k[i] = 0; FS.length = BM.length = GR.length = SW.length = CO.length = CR.length = DR.length = ST.length = NV.length = UL.length = 0; }
+function soft() { V.eraseTime=0; PG.cd = PG.sp = PG.ult = PG.halo = PG.hp = PG.abs = 0; for (let i = 0; i < 10; i++) PG.k[i] = 0; FS.length = BM.length = GR.length = SW.length = CO.length = CR.length = DR.length = ST.length = NV.length = UL.length = 0; }
 export function resetParagon() { PG.on = false; PG.st = 0; PG.mast = 0; soft(); }
 export function keepParagon() { if (PG.on) soft(); }
 export function takeParagon() { PG.on = true; PG.st = 2; soft(); while (FREE.includes(PG.st + 1)) PG.st++; G.blockSlot = 4; }
@@ -59,7 +61,9 @@ export function pAbsorb(dmg: number) {
 }
 function haloEnd() { PG.hp = 0; blast(P.x, P.y, 300, md() * 1.5 + PG.abs, true, 1); PG.abs = 0; lensPulse(P.x, P.y, 420, 1, .7, true); }
 
-const fxSlash = (x: number, y: number, a: number, L = 200, w = 1.1) => slash(x, y, a, L, w);
+const fxSlash = (x: number, y: number, a: number, L = 200, w = 1.1) => slash(x, y, a, L, w, pal);
+/** a spreading pool of ink on the floor, with a hairline white ring */
+const inkPool = (x: number, y: number, R: number, dur = .8) => NV.push({ ink: 1, x, y, R, t: 0, dur, s: Math.random() * 9 });
 /** an ink tendril: a curling black ribbon with a hairline white edge */
 function tendril(x: number, y: number, a: number, len: number, w: number, T: number, seed: number, env: number, lift = 30) {
   const fx = ctx.fx, pts: number[] = []; for (let j = 0; j <= 9; j++) { const u = j / 9, ca = a + Math.sin(u * 5 + T * 3 + seed) * .45 * u; pts.push(x + Math.cos(ca) * len * u, 14 + Math.sin(u * 3.14) * lift + u * lift * .4, y + Math.sin(ca) * len * u); }
@@ -84,7 +88,7 @@ function halo(x: number, y: number, R: number, env: number, T: number) {
 function step() {   // Void Step
   use(5); const q = aimPt(460), x0 = P.x, y0 = P.y, a = Math.atan2(q.y - y0, q.x - x0), L = Math.hypot(q.x - x0, q.y - y0);
   for (const e of E) { if (!e.dead && segDist(e.x, e.y, x0 + Math.cos(a) * L / 2, y0 + Math.sin(a) * L / 2, a, L / 2) < e.r + 58) { hit(e, md() * 2.2, x0, y0, 140, 1); fxSlash(e.x, e.y, a + rnd(-.9, .9)); } }
-  ST.push({ x0, y0, x1: q.x, y1: q.y, t: 0, dur: .8 }); NV.push({ ink: 1, x: x0, y: y0, R: 130, t: 0, dur: .6, s: 1 }); lensPulse(x0, y0, 220, .8, .4, true);
+  ST.push({ x0, y0, x1: q.x, y1: q.y, t: 0, dur: .8, hd: a }); animPose('dash', a); animKick(a, 8); sigBlink(x0, y0, q.x, q.y, pal); sigGash(x0, y0, q.x, q.y, pal, 12); NV.push({ ink: 1, x: x0, y: y0, R: 130, t: 0, dur: .6, s: 1 }); lensPulse(x0, y0, 220, .8, .4, true);
   P.x = q.x; P.y = q.y; P.vx = P.vy = 0; P.inv = Math.max(P.inv, .4); NV.push({ ink: 1, x: q.x, y: q.y, R: 150, t: 0, dur: .6, s: 4 }); lensPulse(q.x, q.y, 240, .9, .4, true);
   for (let k = 0; k < 4; k++) fxSlash(q.x, q.y, a + k * .8 + .3, 170, 1);
   V.shake = Math.max(V.shake, .25); snd.whoosh();
@@ -92,18 +96,61 @@ function step() {   // Void Step
 function fistImpact(f: any, big: boolean) {
   const ca = Math.cos(f.a), sa = Math.sin(f.a), ix = P.x + ca * 130, iy = P.y + sa * 130;
   for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > 290 + e.r) continue; const da = Math.atan2(dy, dx) - f.a; if (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) > .75 && d > e.r + 60) continue; hit(e, f.d * (big ? 1.25 : 1), ix, iy, big ? 280 : 180, big ? 1 : 0); }
-  NV.push({ x: ix, y: iy, R: big ? 210 : 150, t: 0, dur: .5, s: 2 }); lensPulse(ix, iy, big ? 340 : 240, big ? 1.1 : .8, .5, true); addShock(ix, iy, 10, big ? 900 : 600, big ? 1 : .7, .45); V.shake = Math.max(V.shake, big ? .55 : .3); impact(ix, iy, big ? .07 : .04, pal); snd.hit();
+  NV.push({ x: ix, y: iy, R: big ? 210 : 150, t: 0, dur: .5, s: 2 }); lensPulse(ix, iy, big ? 340 : 240, big ? 1.1 : .8, .5, true); addShock(ix, iy, 10, big ? 900 : 600, big ? 1 : .7, .45); V.shake = Math.max(V.shake, big ? .55 : .3); impact(ix, iy, big ? .07 : .04, pal); sigImpact(ix, iy, big ? 190 : 120, pal, false, !big); if (big) { animStop(.05); animKick(f.a, 10); animZoom(.03); } snd.hit();
   for (let k = 0; k < (big ? 7 : 4); k++) { const an = f.a + (k - (big ? 3 : 1.5)) * .3 + rnd(-.1, .1), L = (big ? 260 : 190) * (.7 + Math.random() * .5); NV.push({ rift: 1, x: ix, y: iy, x2: ix + Math.cos(an) * L, y2: iy + Math.sin(an) * L, t: 0, dur: .7, s: Math.random() * 9 }); }
 }
 function crushLand(q: any) {
   const R = q.R * .55; let n = 0; for (const e of E) { if (e.dead || dist2(e, q) > (R + e.r) ** 2) continue; n++; hit(e, md() * 9 * q.m, q.x, q.y, 0); }
   NV.push({ x: q.x, y: q.y, R: q.R * 1.2, t: 0, dur: .8, s: 7 }); NV.push({ ink: 1, x: q.x, y: q.y, R: q.R, t: 0, dur: .9, s: 2 }); for (let k = 0; k < 12; k++) { const an = k / 12 * TAU, L = q.R * (.8 + Math.random() * .6); NV.push({ rift: 1, x: q.x, y: q.y, x2: q.x + Math.cos(an) * L, y2: q.y + Math.sin(an) * L, t: 0, dur: 1, s: Math.random() * 9 }); }
-  lensPulse(q.x, q.y, q.R * 2.4, 1.3, .9, true); impact(q.x, q.y, .08, pal); addShock(q.x, q.y, 12, 1000, 1.2, .6); V.shake = Math.max(V.shake, .85); gush(q.x, q.y, pal, 36, 400); snd.boom(); return n;
+  lensPulse(q.x, q.y, q.R * 2.4, 1.3, .9, true); impact(q.x, q.y, .08, pal); sigImpact(q.x, q.y, q.R * 1.1, pal, true); sigScar(q.x, q.y, q.R * 1.3, pal, true);  animStop(.08); animZoom(.08); animKick(Math.atan2(q.y - P.y, q.x - P.x), 8); addShock(q.x, q.y, 12, 1000, 1.2, .6); V.shake = Math.max(V.shake, .85); gush(q.x, q.y, pal, 36, 400); snd.boom(); return n;
 }
 
-export function startParagonUlt() { UL.push({ t: 0, dur: 7.2, hd: Math.atan2(AP.y - P.y, AP.x - P.x), swept: 0, fin: false }); PG.ult = 7.2; V.flash = Math.max(V.flash, .3); lensPulse(P.x, P.y, 600, 1, 1, true); snd.boom(); }
+// Long torn ink strokes peel away from a single horizontal split.
+function splitPage(age:number) {
+  const f=ctx.fx, x=P.x, y=P.y;
+  for(let i=0;i<42;i++){
+    const t=Math.min(1,Math.max(0,(age-.012*(i%6))/(1.1+.17*(i%5))));
+    if(t<=0 || t>=1) continue;
+    const side=i%2?1:-1, spread=1-(1-t)**3;
+    const offset=(Math.floor(i/2)-10)*71, lean=115*Math.sin(i*71);
+    const length=410+440*(.5+.5*Math.sin(i*39));
+    const pts:number[]=[];
+    for(let j=0;j<=8;j++){
+      const q=j/8, v=spread*(.18+.82*q);
+      const dx=offset*(.42+.78*v)+lean*v+Math.sin(i*12+j*17)*18*v;
+      pts.push(x+dx,10+95*Math.sin(q*Math.PI)*spread,y+side*v*length);
+    }
+    const a=(1-t*t), w=24+23*(i%4);
+    f.rib(pts,w,1,[0,0,0],a,4,0);
+    f.rib(pts,3,.4,pal.hot,.94*a,0,0);
+  }
+}
 
-export function tickParagon(dt: number) { try { tickIn(dt); } catch (err) { FS.length = BM.length = GR.length = SW.length = CO.length = CR.length = DR.length = ST.length = NV.length = UL.length = 0; const n = performance.now(); if (n - errT > 1000) { errT = n; console.error('[Paragon]', err); } } }
+function eraseSweep(u:any, live:any[], play:boolean) {
+  const f=ctx.fx, t=u.t;
+  // Extend the line from the caster, sweep left to right, then snap back.
+  const pos=t<3 ? -900*Math.min(1,(t-2.4)/.6)**2 :
+    t<5 ? -900+900*(t-3) : 900*Math.max(0,1-(t-5)/.26)**2;
+  const x=P.x+pos, y=P.y, span=1100*Math.min(1,(t-2.4)*4);
+  const line=[x,24,y-span,x,24,y+span];
+  f.rib(line,14,14,[0,0,0],1,4,0);
+  f.rib(line,2,2,pal.hot,.95,0,0);
+  lens(x,y,300,.6,false);
+  if(!play || t<3 || t>=5.2) return;
+  for(const e of live){
+    if(e.x-P.x>Math.min(900,-900+900*(t-3))+20 || u.erased.has(e)) continue;
+    u.erased.add(e);
+    hurt(e,md()*40,x,y,0);
+    NV.push({ ink:1,x:e.x,y:e.y,R:e.r+60,t:0,dur:.6,s:e.id%9 });
+    for(let q=0;q<12;q++){
+      f.p(e.x+rnd(-e.r,e.r),16+rnd(0,40),e.y+rnd(-e.r,e.r),rnd(-80,80),rnd(60,260),rnd(-80,80),1.1,9,[0,0,0],1,1.2,0,1);
+    }
+  }
+}
+
+export function startParagonUlt() { animPose('rise'); animZoom(.08); UL.push({ t: 0, dur: 7.2, erased: new Set(), fin: false }); PG.ult = 7.2; V.flash = Math.max(V.flash, .065); lensPulse(P.x, P.y, 600, 1, 1, true); snd.boom(); }
+
+export function tickParagon(dt: number) { try { tickIn(dt); } catch (err) { V.eraseTime=0; FS.length = BM.length = GR.length = SW.length = CO.length = CR.length = DR.length = ST.length = NV.length = UL.length = 0; const n = performance.now(); if (n - errT > 1000) { errT = n; console.error('[Paragon]', err); } } }
 function tickIn(dt: number) {
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001; const pr = (n: number) => (G.cast as number[]).includes(n);
   if (!G.aim) G.aim = { x: P.x, y: P.y };
@@ -113,32 +160,39 @@ function tickIn(dt: number) {
   if (play && PG.on) {
     PG.cd -= dt; PG.sp -= dt;
     // 1 — Null Fist
-    if ((G.fire1 || pr(1) || G.auto) && PG.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 420)) { PG.cd = .5 * cdm(); infuse(1); techFx('paragon', 1, AP); const m = cm1(); FS.push({ t: 0, a: ang, d: md() * 1.5 * m, h1: false, h2: false }); snd.zap(); } }
+    if ((G.fire1 || pr(1) || G.auto) && PG.cd <= 0 && (G.mouse || G.auto || pr(1))) { if (!G.auto || nearest(P.x, P.y, 420)) { PG.cd = .5 * cdm(); infuse(1); techFx('paragon', 1, AP); const m = cm1(); FS.push({ t: 0, a: ang, d: md() * 1.5 * m, h1: false, h2: false }); animPose('lance', ang); animKick(ang, 5); snd.zap(); } }
     hold('paragon', dt, pal, ang, md(), AP);
     // 2 — Oblivion Burst / Event Horizon
     if (G.rdown && G.c2 > .25 && !G.auto) { const k = Math.min(1, G.c2 / 1.1); const hx = P.x + c * 40, hy = P.y + s * 40;   // charging: black petals fold inward around a sphere of null at the hand
-      for (let f = 0; f < 8; f++) { const an = f / 8 * TAU + T * 3, rr = 90 * (1 - .6 * k) + 16, pts = [hx + Math.cos(an) * rr * 1.5, 50, hy + Math.sin(an) * rr * 1.5, hx + Math.cos(an + .5) * rr, 36, hy + Math.sin(an + .5) * rr, hx, 30, hy]; fx.rib(pts, 14, 2, [0, 0, 0], .95, 4, 0); fx.rib(pts, 2.5, .6, pal.hot, .6, 0, 0); }
-      fx.gnd(hx, hy, 16 + 26 * k, [0, 0, 0], .99, 3, T, 2, 0, 32); fx.gnd(hx, hy, 20 + 28 * k, pal.hot, .55, 1, .3, 0, T * 2, 1.2); lens(hx, hy, 70 + 130 * k, .5 * k, true);
-      if (k > .5) { const R = 700 * k; fx.gnd(P.x, P.y, R, pal.core, .06 * k, 1, 0, 0, 0, 1); } }
-    if ((G.spReq || pr(2)) && PG.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; PG.sp = (big ? 1.6 : .65) * cdm(); infuse(2); techFx('paragon', 2, AP); const m = cm2();
+      // Event Horizon charge: a black sphere grows at the hand while hairline streaks and chips are dragged inward; the floor shows the sweep arc it will cut
+      const R0 = 120 * (1 - .35 * k) + 30, hs = (i: number) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+      for (let n = 0; n < 10; n++) { const ph = T * 1.4 + n * .37, pass = Math.floor(ph), u = ph - pass, an = n / 10 * TAU + hs(pass * 10 + n) * .6, r1 = R0 * (1.6 - 1.4 * u) + 20, r2 = r1 + 30 * (1 - u) + 8, pts = [hx + Math.cos(an) * r2, 30, hy + Math.sin(an) * r2, hx + Math.cos(an) * r1, 30, hy + Math.sin(an) * r1];
+        fx.rib(pts, 8 * (1 - u * .5), 1.5, [0, 0, 0], .97, 4, 0); fx.rib(pts, 1.5, .5, pal.hot, .85 * (.3 + u * .7), 0, 0); }
+      for (let q = 0; q < 3; q++) { const u = (T * 1.2 + q / 3) % 1; fx.gnd(hx, hy, R0 * (1.3 - u * 1.1) + 14, pal.mid, .16 * u * (.4 + k), 1, .1, 0, 0, 1.2); }
+      fx.gnd(hx, hy, 18 + 34 * k, [0, 0, 0], .99, 3, T, 2, 0, 1.4); fx.gnd(hx, hy, 18 + 34 * k, [0, 0, 0], .99, 3, T, 5, 0, 1.5); fx.gnd(hx, hy, 24 + 36 * k, pal.mid, .45, 1, .2, 0, 0, 1.2); lens(hx, hy, 70 + 130 * k, .3 * k, true);
+      for (let q = 0; q < 2; q++) { const an = Math.random() * TAU, rr = R0 * 1.5; fx.p(hx + Math.cos(an) * rr, 30 + rnd(-10, 10), hy + Math.sin(an) * rr, -Math.cos(an) * rr * 1.6, 0, -Math.sin(an) * rr * 1.6, .6, 4, Math.random() < .3 ? [2.4, 2.4, 2.7] : pal.hot, 1, 0, 0, .9); }
+      if (k > .35) { const e = [-.95, .95], arc: number[] = []; for (let j = 0; j <= 24; j++) { const an = ang - .95 + 1.9 * j / 24; arc.push(P.x + Math.cos(an) * 700, 5, P.y + Math.sin(an) * 700); }
+        fx.rib(arc, 9, 9, [0, 0, 0], .8 * k, 4, 0); fx.rib(arc, 1.4, 1.4, pal.hot, .6 * k, 0, 0);
+        for (const sd of e) { const ln = [P.x + Math.cos(ang + sd) * 60, 5, P.y + Math.sin(ang + sd) * 60, P.x + Math.cos(ang + sd) * 700, 5, P.y + Math.sin(ang + sd) * 700]; fx.rib(ln, 8, 3, [0, 0, 0], .8 * k, 4, 0); fx.rib(ln, 1.3, .6, pal.hot, .6 * k, 0, 0); } } }
+    if ((G.spReq || pr(2)) && PG.sp <= 0) { const big = G.spReq && G.cm2 > 1.15; PG.sp = (big ? 1.6 : .65) * cdm(); infuse(2); techFx('paragon', 2, AP); animPose('burst'); animZoom(big ? .07 : .04); if (!big) sigGash(P.x + c * 60, P.y + s * 60, P.x + c * 720, P.y + s * 720, pal, 16); else for (const k of [-.7, -.25, .25, .7]) sigGash(P.x + Math.cos(ang + k) * 60, P.y + Math.sin(ang + k) * 60, P.x + Math.cos(ang + k) * 700, P.y + Math.sin(ang + k) * 700, pal, 14); const m = cm2();
       BM.push({ a: ang, a0: ang, t: 0, dur: big ? 1.7 : .8, wind: big ? .4 : .25, big, d: md() * (big ? 5.5 : 4) * m, hit: new Set<number>(), seed: Math.random() * 9, sc: 0 }); snd.boom(); }
     { const m = Math.max(PG.cd, PG.sp); PG.cd = PG.sp = m; }
     for (let i = 3; i < 10; i++) PG.k[i] -= dt;
     if (PG.halo > 0) { PG.halo -= dt; if (PG.halo <= 0) haloEnd(); }
     // 3 — Umbra Grip
-    if (pr(3) && rdy(3)) { use(3); const es = E.filter(e => !e.dead && dist2(e, P) < 620 ** 2).sort((a, b) => dist2(a, P) - dist2(b, P)).slice(0, 5); for (const e of es) { mark(e, 2); GR.push({ e, t: 0, dur: 2.3, tk: 0, seed: Math.random() * 9 }); } if (es.length) { lensPulse(P.x, P.y, 300, .6, .5, true); snd.boom(); } }
+    if (pr(3) && rdy(3)) { use(3); const es = E.filter(e => !e.dead && dist2(e, P) < 620 ** 2).sort((a, b) => dist2(a, P) - dist2(b, P)).slice(0, 5); animPose('stomp'); for (const e of es) { mark(e, 2); GR.push({ e, t: 0, dur: 2.3, tk: 0, seed: Math.random() * 9 }); inkPool(e.x, e.y, e.r + 70, .7); sigImpact(e.x, e.y, e.r + 50, pal, false, true); } if (es.length) { lensPulse(P.x, P.y, 300, .6, .5, true); snd.boom(); } }
     // 4 — Black Halo Core (E)
-    if (pr(4) && rdy(4)) { use(4); PG.halo = 5; PG.hp = 70 + 10 * P.lv; PG.abs = 0; shellFx(P.x, P.y, 90, pal, 1.2, 9); snd.boom(); }
+    if (pr(4) && rdy(4)) { use(4); animPose('brace'); animZoom(.03); inkPool(P.x, P.y, 190, .9); sigImpact(P.x, P.y, 130, pal, false, true); PG.halo = 5; PG.hp = 70 + 10 * P.lv; PG.abs = 0; shellFx(P.x, P.y, 90, pal, 1.2, 9); snd.boom(); }
     // 5 — Void Step (SHIFT)
     if ((pr(5) || G.dashReq) && rdy(5)) step();
     // 6 — Shadow Swarm
-    if (pr(6) && rdy(6)) { use(6); const tg = nearest(AP.x, AP.y, 600) || nearest(P.x, P.y, 600), q = tg ? { x: tg.x, y: tg.y } : aimPt(420); SW.push({ x: q.x, y: q.y, t: 0, dur: 2.6, n: 8, tk: 0, k: 0, a0: Math.random() * TAU, tg }); lensPulse(q.x, q.y, 260, .7, .6, true); snd.boom(); }
+    if (pr(6) && rdy(6)) { use(6); const tg = nearest(AP.x, AP.y, 600) || nearest(P.x, P.y, 600), q = tg ? { x: tg.x, y: tg.y } : aimPt(420); animPose('shiver'); inkPool(q.x, q.y, 230, .8); SW.push({ x: q.x, y: q.y, t: 0, dur: 2.6, n: 8, tk: 0, k: 0, a0: Math.random() * TAU, tg }); lensPulse(q.x, q.y, 260, .7, .6, true); snd.boom(); }
     // 7 — Silent Collapse
-    if (pr(7) && rdy(7)) { use(7); const tg = nearest(AP.x, AP.y, 620) || nearest(P.x, P.y, 620); if (tg) { mark(tg, 1); CO.push({ e: tg, x: tg.x, y: tg.y, t: 0, dur: 1.3, done: false }); snd.boom(); } else PG.k[7] = 0; }
+    if (pr(7) && rdy(7)) { use(7); const tg = nearest(AP.x, AP.y, 620) || nearest(P.x, P.y, 620); if (tg) { animPose('brace'); mark(tg, 1); CO.push({ e: tg, x: tg.x, y: tg.y, t: 0, dur: 1.3, done: false }); snd.boom(); } else PG.k[7] = 0; }
     // 8 — Null Crush
-    if (pr(8) && rdy(8)) { use(8); const q = aimPt(540); CR.push({ x: q.x, y: q.y, t: 0, dur: 1.7, R: 210, m: 1, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 320, .8, .8, true); snd.boom(); }
+    if (pr(8) && rdy(8)) { use(8); const q = aimPt(540); animPose('brace'); animZoom(.04); CR.push({ x: q.x, y: q.y, t: 0, dur: 1.7, R: 210, m: 1, seed: Math.random() * 9 }); lensPulse(q.x, q.y, 320, .8, .8, true); snd.boom(); }
     // 9 — Dragon of Oblivion
-    if (pr(9) && rdy(9)) { use(9); DR.push({ a: ang, ox: P.x - c * 240, oy: P.y - s * 240, t: 0, dur: 2.1, L: 1150, hist: [] as number[], hit: new Set<number>(), tk: 0, seed: Math.random() * 9 }); lensPulse(P.x, P.y, 400, .9, .8, true); snd.boom(); }
+    if (pr(9) && rdy(9)) { use(9); animPose('rise'); animZoom(.05); inkPool(P.x - c * 240, P.y - s * 240, 220, .9); sigGash(P.x - c * 240, P.y - s * 240, P.x + c * 910, P.y + s * 910, pal, 22); DR.push({ a: ang, ox: P.x - c * 240, oy: P.y - s * 240, t: 0, dur: 2.1, L: 1150, hist: [] as number[], hit: new Set<number>(), tk: 0, seed: Math.random() * 9 }); lensPulse(P.x, P.y, 400, .9, .8, true); snd.boom(); }
   }
 
   // ---- Null Fist: a gnarled ink arm punches twice; each impact folds space ----
@@ -180,7 +234,7 @@ function tickIn(dt: number) {
     for (let k = 0; k < w.n; k++) { const an = w.a0 + k / w.n * TAU, sx = cx + Math.cos(an) * 180, sy = cy + Math.sin(an) * 180, me = (w.k % w.n) === k, lunge = me ? Math.min(1, (w.t % .28) / .1) : 0, lx = sx + (cx - sx) * 2 * Math.sin(lunge * 3.14 * .5) * (me ? 1 : 0), ly = sy + (cy - sy) * 2 * Math.sin(lunge * 3.14 * .5) * (me ? 1 : 0); shade(lx, ly, an + Math.PI, al, T, .95); }
     if (play) { w.tk -= dt; if (w.tk <= 0 && w.t < w.dur - .3) { w.tk = .28; const k = w.k % w.n, an = w.a0 + k / w.n * TAU, x0 = cx + Math.cos(an) * 190, y0 = cy + Math.sin(an) * 190, x1 = cx - Math.cos(an) * 190, y1 = cy - Math.sin(an) * 190; w.k++;
         for (const e of E) { if (e.dead) continue; if (segDist(e.x, e.y, (x0 + x1) / 2, (y0 + y1) / 2, an + Math.PI, 190) < e.r + 46) { hit(e, md() * 1.3, x0, y0, 120, 1); } }
-        fxSlash(cx, cy, an + Math.PI, 300, 1.3); NV.push({ x: cx, y: cy, R: 70, t: 0, dur: .3, s: k }); snd.hit(); V.shake = Math.max(V.shake, .15); }
+        fxSlash(cx, cy, an + Math.PI, 300, 1.3); sigGash(x0, y0, x1, y1, pal, 10); animStop(.03); NV.push({ x: cx, y: cy, R: 70, t: 0, dur: .3, s: k }); snd.hit(); V.shake = Math.max(V.shake, .15); }
       if (w.t >= w.dur) { NV.push({ ink: 1, x: cx, y: cy, R: 240, t: 0, dur: .8, s: 9 }); lensPulse(cx, cy, 380, .8, .6, true); SW.splice(i, 1); } } }
 
   // ---- Silent Collapse: the sound cuts out, space folds in without a sound, and the target is simply gone ----
@@ -189,7 +243,7 @@ function tickIn(dt: number) {
     if (!o.done) { V.vig = Math.max(V.vig, .3 + .5 * k); lens(o.x, o.y, 160 * (1 - k * .7) + 30, .9 * k, true); fx.gnd(o.x, o.y, 90 * (1 - k * .75) + 8, [0, 0, 0], .99, 3, 0, 5, 0, 40); fx.gnd(o.x, o.y, 100 * (1 - k * .75) + 10, pal.hot, .45 * k, 1, .2, 0, 0, 1.2);
       for (let n = 0; n < 8; n++) { const an = n / 8 * TAU + T * 2, rr = 200 * (1 - k) + 12, pts = [o.x + Math.cos(an) * rr * 1.6, 8, o.y + Math.sin(an) * rr * 1.6, o.x + Math.cos(an) * rr, 8, o.y + Math.sin(an) * rr]; fx.rib(pts, 1.6, 1.6, pal.hot, .7 * k, 0, 0); } }
     if (play && !o.done && o.t >= o.dur) { o.done = true; const nm = e.nm || 0; if (!e.dead) hit(e, md() * (11 + 5 * nm), o.x, o.y, 0); for (const q of E) { if (q.dead || q === e || dist2(q, o) > 300 ** 2 || !(q.nm > 0)) continue; hit(q, md() * 3.5, o.x, o.y, 160); }
-      slash(o.x, o.y, .78, 360, 1.6); slash(o.x, o.y, -.78, 360, 1.6); NV.push({ ink: 1, x: o.x, y: o.y, R: 190, t: 0, dur: .9, s: 3 }); lensPulse(o.x, o.y, 360, 1, .7, true); V.shake = Math.max(V.shake, .35);
+      slash(o.x, o.y, .78, 360, 1.6, pal); slash(o.x, o.y, -.78, 360, 1.6, pal); sigScar(o.x, o.y, 170, pal, true); animStop(.08); animSlow(.5, .3); animZoom(.06); NV.push({ ink: 1, x: o.x, y: o.y, R: 190, t: 0, dur: .9, s: 3 }); lensPulse(o.x, o.y, 360, 1, .7, true); V.shake = Math.max(V.shake, .35);
       for (let n = 0; n < 24; n++) fx.p(o.x + rnd(-20, 20), 20 + rnd(0, 30), o.y + rnd(-20, 20), rnd(-60, 60), rnd(80, 240), rnd(-60, 60), 1, 9, pal.hot, 1, 1.5, 0, .9); }   // it comes apart into squares of nothing, and no sound plays
     if (o.t >= o.dur + .9) CO.splice(i, 1); }
 
@@ -214,32 +268,46 @@ function tickIn(dt: number) {
     if (u > .15 && u < .92) { const bl = 330; for (let f = -2; f <= 2; f++) { const bp = [hx + ca * 50, hh, hy + sa * 50, hx + Math.cos(d.a + f * .13) * bl, 20, hy + Math.sin(d.a + f * .13) * bl]; fx.rib(bp, 18, 70, [0, 0, 0], .9 * al, 4, 0); fx.rib(bp, 2, 4, pal.hot, .7 * al, 1, 0); }
       for (let q = 0; q < 6; q++) { const uu = Math.random(); fx.p(hx + ca * (60 + bl * uu) + nx * rnd(-1, 1) * 80 * uu, rnd(10, 50), hy + sa * (60 + bl * uu) + ny * rnd(-1, 1) * 80 * uu, 0, rnd(0, 40), 0, .35, 9, pal.hot, 1, 1, 0, al); } fx.gnd(hx + ca * 260, hy + sa * 260, 110, [0, 0, 0], .6 * al, 3, T, d.seed, 0, .6); lens(hx + ca * 200, hy + sa * 200, 150, .5 * al, true);
       if (play) { d.tk -= dt; const tick = d.tk <= 0; if (tick) d.tk = .12; for (const e of E) { if (e.dead) continue; const ex = e.x - hx, ey = e.y - hy, al2 = ex * ca + ey * sa, lt = Math.abs(-ex * sa + ey * ca); if (al2 > 20 && al2 < bl + e.r && lt < 40 + .36 * al2 + e.r) { if (tick) hit(e, md() * 1.1, hx, hy, 40, d.hit.has(e.id) ? 0 : 1); d.hit.add(e.id); e.sil = Math.max(e.sil, .7); } } V.shake = Math.max(V.shake, .15); } }
-    if (u >= 1) { NV.push({ ink: 1, x: hx, y: hy, R: 260, t: 0, dur: .9, s: 5 }); lensPulse(hx, hy, 380, .9, .6, true); DR.splice(i, 1); } }
+    if (u >= 1) { sigScar(hx, hy, 260, pal, true); animStop(.06); NV.push({ ink: 1, x: hx, y: hy, R: 260, t: 0, dur: .9, s: 5 }); lensPulse(hx, hy, 380, .9, .6, true); DR.splice(i, 1); } }
 
   // ---- Halo, void-step trails, ink pools, shock rings, space tears ----
   if (PG.on && PG.halo > 0) { const k = Math.min(1, PG.halo, 1); halo(P.x, P.y, 70, k, T); fx.gnd(P.x, P.y, 90, [0, 0, 0], .4 * k, 3, T * .1, 3, 0, 30); }
   for (let i = ST.length - 1; i >= 0; i--) { const s2 = ST[i]; if (play) s2.t += dt; const u = s2.t / s2.dur; if (u >= 1) { ST.splice(i, 1); continue; } const al = 1 - u, dx = s2.x1 - s2.x0, dy = s2.y1 - s2.y0, pts: number[] = []; for (let j = 0; j <= 10; j++) { const q = j / 10, w = Math.sin(q * 3.14) * 16 * Math.sin(q * 20 + s2.t * 10); pts.push(s2.x0 + dx * q - dy * .01 * w, 26 + Math.sin(q * 3.14) * 30, s2.y0 + dy * q + dx * .01 * w); }
-    fx.rib(pts, 60 * al, 6, [0, 0, 0], .96 * al, 4, 0); fx.rib(pts, 4, 1, pal.hot, .8 * al, 0, 0); if (Math.random() < .8) { const q = Math.random(); fx.p(s2.x0 + dx * q, 24, s2.y0 + dy * q, rnd(-60, 60), rnd(20, 100), rnd(-60, 60), .6, 8, pal.hot, 1, 1.4, 0, al); } }
+    fx.rib(pts, 60 * al, 6, [0, 0, 0], .96 * al, 4, 0); fx.rib(pts, 4, 1, pal.hot, .8 * al, 0, 0); for (const g of [0, .35, .7]) shade(s2.x0 + dx * g * .5, s2.y0 + dy * g * .5, s2.hd, Math.max(0, al - g * .6) * .8, T, 1); if (Math.random() < .8) { const q = Math.random(); fx.p(s2.x0 + dx * q, 24, s2.y0 + dy * q, rnd(-60, 60), rnd(20, 100), rnd(-60, 60), .6, 8, pal.hot, 1, 1.4, 0, al); } }
   for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = n.t / n.dur; if (p >= 1) { NV.splice(i, 1); continue; } if (p < 0) continue;
     if (n.rift) rift(n.x, n.y, n.x2, n.y2, pal, 1 - p * p, 8, n.s, Math.min(1, p * 5)); else if (n.ink) { fx.gnd(n.x, n.y, n.R * (.4 + .6 * p), [0, 0, 0], .95 * (1 - p), 3, p, n.s, 0, .7); fx.gnd(n.x, n.y, n.R * (.5 + .6 * p), pal.hot, .4 * (1 - p), 1, 0, 0, 0, 1); } else ringBurst(n.x, n.y, n.R, p, pal); }
 
-  // ---- Null Erase (ultimate): the world flips to paper-white, everything is reduced to black silhouettes, cracked, and deleted in one silent sweep ----
-  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) { u.t += dt; P.inv = Math.max(P.inv, .3); } const t = u.t, hd = u.hd, ca = Math.cos(hd), sa = Math.sin(hd), nx = -sa, ny = ca;
+  // ---- Null Erase (ultimate): the world flips to silver-gray, everything is reduced to black silhouettes, cracked, and deleted in one silent sweep ----
+  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) { u.t += dt; P.inv = Math.max(P.inv, .3); } const t=u.t, T=t;
+    V.eraseTime=t;
     const inv = t < .9 ? 0 : t < 1.3 ? (t - .9) / .4 : t < 5.9 ? 1 : Math.max(0, 1 - (t - 5.9) / 1.1), dark = t < .9 ? t / .9 : Math.max(0, 1 - (t - .9) / .3);
     fx.gnd(P.x, P.y, 950, [0, 0, 0], .6 * dark, 3, T * .05, 3, 0, .5);
     if (t < .9) { for (let q = 0; q < 12; q++) { const an = q / 12 * TAU + T * .5, L = 900 * (1 - t / .9) + 60; tendril(P.x + Math.cos(an) * L, P.y + Math.sin(an) * L, an + Math.PI, L * .7, 18, T, q, 1, 60); } }
-    if (inv > 0) for (let q = 0; q < 3; q++) fx.gnd(P.x, P.y, 2400 - q * 500, [.84, .86, .92], .95 * inv, 0, 0, 0, 0, .35 + q * .02);   /* paper-white floor: stacked soft glows (ground glows are additive; enemies stay black silhouettes on top) */
-    if (play && t >= .9 && !u.f1) { u.f1 = true; V.flash = Math.max(V.flash, .8); lensPulse(P.x, P.y, 900, 1.2, .8, true); addShock(P.x, P.y, 12, 1400, 1.2, .5); }
-    if (t > 1.2) { halo(P.x, P.y, 120 + 30 * Math.min(1, (t - 1.2)), Math.min(1, (t - 1.2) * 2) * (t > 6 ? Math.max(0, 1 - (t - 6) / 1.2) : 1), T);
-      const env = Math.min(1, (t - 1.2) * 1.5) * (t > 6 ? Math.max(0, 1 - (t - 6) / 1.2) : 1); for (let q = 0; q < 14; q++) { const an = Math.PI * (q / 14 * 2) + Math.sin(T * .6 + q) * .15; tendril(P.x, P.y, an, 420 + 160 * Math.sin(q * 2.3), 22, T, q * 1.3, env, 140); } }
+    if (inv > 0) for (let q = 0; q < 3; q++) fx.gnd(P.x, P.y, 2400 - q * 500, [.44, .48, .55], .54 * inv, 0, 0, 0, 0, .35 + q * .02);   /* silver-gray floor: stacked soft glows (ground glows are additive; enemies stay black silhouettes on top) */
+    if (play && t >= .9 && !u.f1) { u.f1 = true; V.flash = Math.max(V.flash, .075); lensPulse(P.x, P.y, 900, 1.2, .8, true); addShock(P.x, P.y, 12, 1400, 1.2, .5); }
+    if (t > 1.2 && t<5.3) { halo(P.x, P.y, 120 + 30 * Math.min(1, (t - 1.2)), Math.min(1, (t - 1.2) * 2) * Math.min(1,(5.3-t)/.65), T);
+      const env = Math.min(1, (t - 1.2) * 1.5) * Math.min(1,(5.3-t)/.65); for (let q = 0; q < 14; q++) { const an = Math.PI * (q / 14 * 2) + Math.sin(T * .6 + q) * .15; tendril(P.x, P.y, an, 420 + 160 * Math.sin(q * 2.3), 22, T, q * 1.3, env, 140); } }
     const live = E.filter(e => !e.dead && dist2(e, P) < 1300 ** 2);
     if (play && t < 5.4) for (const e of live) { e.hold = Math.max(e.hold || 0, .3); e.sil = Math.max(e.sil, inv); }
-    if (t > 1.4 && t < 5.2) for (const e of live) { const k = Math.min(1, (t - 1.4) / 2), cr = 3 + (k * 5 | 0); for (let q = 0; q < cr; q++) { const an = q / cr * TAU + e.id * .7, L = (e.r + 40) * (.4 + k * 1.1); const pts: number[] = []; for (let j = 0; j <= 5; j++) { const uu = j / 5; pts.push(e.x + Math.cos(an + Math.sin(uu * 9 + q) * .25) * L * uu, 20 + uu * 20, e.y + Math.sin(an + Math.sin(uu * 9 + q) * .25) * L * uu); } fx.rib(pts, 3, .6, [0, 0, 0], .95 * inv, 4, 0); } }
-    if (t >= 3.0 && t < 5.2) { const sp = Math.min(1, (t - 3.0) / 2.0), pos = -900 + 1800 * sp, lx = P.x + ca * pos, ly = P.y + sa * pos, pts = [lx + nx * 1100, 24, ly + ny * 1100, lx - nx * 1100, 24, ly - ny * 1100];
-      fx.rib(pts, 8, 8, [0, 0, 0], 1, 4, 0); fx.rib(pts, 2, 2, pal.hot, .5, 0, 0); lens(lx, ly, 300, .6, false);
-      if (play) { for (const e of live) { const pr2 = (e.x - P.x) * ca + (e.y - P.y) * sa; if (pr2 <= pos + 20 && !(e as any).erased) { (e as any).erased = 1; hurt(e, md() * 40, lx, ly, 0); for (let q = 0; q < 12; q++) fx.p(e.x + rnd(-e.r, e.r), 16 + rnd(0, 40), e.y + rnd(-e.r, e.r), rnd(-80, 80), rnd(60, 260), rnd(-80, 80), 1.1, 9, [0, 0, 0], 1, 1.2, 0, 1); NV.push({ ink: 1, x: e.x, y: e.y, R: e.r + 60, t: 0, dur: .6, s: e.id % 9 }); } } } }
-    if (play && !u.fin && t >= 5.3) { u.fin = true; slash(P.x, P.y, hd + .78, 900, 2.2); slash(P.x, P.y, hd - .78, 900, 2.2); for (const e of E) { if (e.dead || dist2(e, P) > 1300 ** 2) continue; hurt(e, md() * 12, P.x, P.y, 300); }
-      for (let q = 0; q < 16; q++) { const an = q / 16 * TAU, L = 500 + Math.random() * 600; NV.push({ rift: 1, x: P.x, y: P.y, x2: P.x + Math.cos(an) * L, y2: P.y + Math.sin(an) * L, t: 0, dur: 1.4, s: Math.random() * 9 }); }
-      NV.push({ x: P.x, y: P.y, R: 900, t: 0, dur: 1.2, s: 2 }); lensPulse(P.x, P.y, 900, 1.4, 1.1, true); impact(P.x, P.y, .1, pal); addShock(P.x, P.y, 14, 1800, 1.5, .9); V.shake = Math.max(V.shake, 1.3); heal(.15); snd.boom(); }
-    if (t >= u.dur) { UL.splice(i, 1); PG.ult = 0; } else PG.ult = u.dur - t; }
+    if (t > 1.4 && t < 5.2) for (const e of live.slice(0,64)) { if(u.erased.has(e)) continue; const k = Math.min(1, (t - 1.4) / 2), cr = 3 + (k * 5 | 0); for (let q = 0; q < cr; q++) { const an = q / cr * TAU + e.id * .7, L = (e.r + 40) * (.4 + k * 1.1); const pts: number[] = []; for (let j = 0; j <= 5; j++) { const uu = j / 5; pts.push(e.x + Math.cos(an + Math.sin(uu * 9 + q) * .25) * L * uu, 20 + uu * 20, e.y + Math.sin(an + Math.sin(uu * 9 + q) * .25) * L * uu); } fx.rib(pts, 3, .6, [0, 0, 0], .95 * inv, 4, 0); } }
+    if(t>=2.4 && t<5.3) eraseSweep(u,live,play);
+    if(play && t>=4.47 && !u.pull){
+      u.pull=true;
+      snd.tone(340,34,.49,.12,'triangle');
+    }
+    if(play && !u.fin && t>=5.3){
+      u.fin=true;
+      animStop(.08); animZoom(.12); animPose('burst');
+      for(const e of E){
+        if(!e.dead && dist2(e,P)<=1300**2) hurt(e,md()*12,P.x,P.y,300);
+      }
+      sigGash(P.x-900,P.y,P.x+900,P.y,pal,48);
+      V.shake=Math.max(V.shake,1.4);
+      snd.boom(); snd.noise(.46,.16,6700,140); snd.tone(86,21,1.4,.24);
+      heal(.15);
+    }
+    if(u.fin) splitPage(t-5.3);
+    if(t>=u.dur){ UL.splice(i,1); PG.ult=0; V.eraseTime=0; }
+    else PG.ult=u.dur-t;
+  }
 }

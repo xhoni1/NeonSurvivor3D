@@ -73,11 +73,13 @@ export function initScene(canvas: HTMLCanvasElement) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: ('ontouchstart' in window) ? 0 : 4 });
   const comp = new EffectComposer(renderer, rt); R.comp = comp;
   comp.addPass(new RenderPass(scene, cam));
+  // sanitiser: a single NaN/Inf pixel from any effect shader would be smeared over the whole screen by the bloom blur (black screen). Non-finite or absurd values become 0, the rest is capped.
+  comp.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv); if(!(c.r<1e4&&c.g<1e4&&c.b<1e4&&c.a<1e4&&c.r>-1e4&&c.g>-1e4&&c.b>-1e4)) c=vec4(0.); gl_FragColor=min(c,vec4(60.)); }' }));
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 1.0); comp.addPass(bloom);
   const shocks = Array.from({ length: 4 }, () => new THREE.Vector4());
   finalPass = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, uT: eTime, uAb: { value: 0 }, uGl: { value: 0 }, uInv: { value: 0 }, uVig: { value: .4 }, uAsp: { value: 1 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uExp: { value: 0.8 },
-      uShock: { value: shocks }, uPinch: { value: new THREE.Vector3() }, uBeam: { value: new THREE.Vector4() }, uBeamP: { value: new THREE.Vector2() }, uLens: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSlash: { value: new THREE.Vector3() } },
+      uErase: { value: new THREE.Vector3() }, uShock: { value: shocks }, uPinch: { value: new THREE.Vector3() }, uBeam: { value: new THREE.Vector4() }, uBeamP: { value: new THREE.Vector2() }, uLens: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSlash: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: noise + postF });
   comp.addPass(finalPass);
@@ -91,7 +93,7 @@ export function resize() {
   R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false); R.comp.setPixelRatio(pr); R.comp.setSize(w, h);
   R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
 }
-export function addShock(x: number, z: number, r0: number, vr: number, str: number, life: number) { if (GH.shock) GH.shock(x, z, vr * life * .55); if (V.shocks.length < 4) V.shocks.push({ x, z, r: r0, vr, str, life, l0: life }); }
+export function addShock(x: number, z: number, r0: number, vr: number, str: number, life: number, follow = false) { if (GH.shock) GH.shock(x, z, vr * life * .55); if (V.shocks.length < 4) V.shocks.push({ x, z, r: r0, vr, str, life, l0: life, follow }); }
 
 const _v = new THREE.Vector3();
 export function screenToGround(cx: number, cy: number) { const cam = R.cam as THREE.PerspectiveCamera; _v.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1, .5).unproject(cam); const o = cam.position; const t = -o.y / (_v.y - o.y); return { x: o.x + (_v.x - o.x) * t, y: o.z + (_v.z - o.z) * t }; }
@@ -123,7 +125,12 @@ export function updateVisuals(dt: number, rt: number) {
     const s = e.r * Math.min(1, 0.3 + e.age * 3.5);
     eu.set(.5 * Math.sin(e.rot * .5), e.rot, 0); qt.setFromEuler(eu); sc.set(s, s, s); ps.set(e.x, s * .9, e.y);
     m4.compose(ps, qt, sc); enemyMeshes[t].setMatrixAt(i, m4); shadow(e.x, e.y, s * (.8 + .5 * Math.min(1, e.age * 3.5)), s);
-    const a = eAttr[t]; a.c.setXYZ(i, e.col[0], e.col[1], e.col[2]); a.f.setX(i, e.fl); a.s.setX(i, e.sil > 0 ? 1 : 0);
+    const a = eAttr[t];
+    if (V.eraseTime>=.9 && V.eraseTime<5.3 && e.sil>0) {
+      a.c.setXYZ(i,0,0,0); a.f.setX(i,0); a.s.setX(i,0);
+    } else {
+      a.c.setXYZ(i,e.col[0],e.col[1],e.col[2]); a.f.setX(i,e.fl); a.s.setX(i,e.sil>0?1:0);
+    }
   }
   for (let t = 0; t < 5; t++) { const m = enemyMeshes[t]; m.count = Math.min(cnt[t], ENM); m.instanceMatrix.needsUpdate = true; const a = eAttr[t]; a.c.needsUpdate = a.f.needsUpdate = a.s.needsUpdate = true; }
   // gems
@@ -139,12 +146,17 @@ export function updateVisuals(dt: number, rt: number) {
   // post uniforms
   const u = finalPass.uniforms as any; u.uAsp.value = aspect; u.uAb.value = V.ab; u.uGl.value = V.gl; u.uInv.value = V.inv; u.uVig.value = V.vig; u.uSeed.value = V.seed; u.uFlash.value = V.flash;
   u.uSlash.value.set(V.slashA, V.slashP, V.slashS);
+  if(V.eraseTime>0){
+    const center=fx.project(P.x,P.y);
+    u.uErase.value.set(center[0],center[1],V.eraseTime);
+  } else u.uErase.value.set(0,0,0);
   const pv = u.uPinch.value; if (V.pinch.s > 0) { const p = fx.project(V.pinch.wx, V.pinch.wz); pv.set(p[0], p[1], V.pinch.s); } else pv.set(0, 0, 0);
   resolveLens(dt);
   { const b = V.beam; b.cur += (b.s - b.cur) * Math.min(1, dt * (b.s > b.cur ? 9 : 6)); if (b.cur < .01) b.cur = 0; const p1 = fx.project(b.x1, b.z1), p2 = fx.project(b.x2, b.z2); u.uBeam.value.set(p1[0], p1[1], p2[0], p2[1]); u.uBeamP.value.set(.035, b.cur); b.s = 0; }
   { const la = u.uLens.value as THREE.Vector4[]; for (let i = 0; i < 6; i++) la[i].set(0, 0, 1, 0); for (let i = 0; i < Math.min(6, V.lens.length); i++) { const l = V.lens[i], c = fx.project(l.x, l.z), e = fx.project(l.x + l.r, l.z); const rr = Math.max(.01, Math.hypot((e[0] - c[0]) * aspect, e[1] - c[1])); la[i].set(c[0], c[1], l.ring ? -rr : rr, l.s); } V.lens.length = 0; }
   const sa = u.uShock.value as THREE.Vector4[]; for (let i = 0; i < 4; i++) sa[i].set(0, 0, 0, 0);
   for (let i = V.shocks.length - 1; i >= 0; i--) { const s = V.shocks[i]; s.life -= dt; s.r += s.vr * dt; if (s.life <= 0) { V.shocks.splice(i, 1); continue; }
+    if(s.follow){ s.x=P.x; s.z=P.y; }
     const c = fx.project(s.x, s.z), e = fx.project(s.x + s.r, s.z); const rad = Math.hypot((e[0] - c[0]) * aspect, e[1] - c[1]); sa[i].set(c[0], c[1], rad, s.str * (s.life / s.l0)); }
   bloom.strength = 0.3 + V.gl * 0.2 + V.flash * 0.25;
 }

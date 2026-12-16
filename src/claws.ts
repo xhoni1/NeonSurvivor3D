@@ -6,8 +6,8 @@ import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
 import { spawnGd, preloadGd } from './gdfx';
-import { sigImpact } from './sig';
-import { animPose, animKick, animZoom, animStop } from './anim';
+import { sigImpact, sigVeins, sigDrain, sigGash, sigScar } from './sig';
+import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
 import { bigRmb } from './rmbx';
 import { PAL, crescent, lance, spikes, splat, tickStains, clearStains, ringBurst, gush, dome, shellFx, lensPulse, mark, stroke, beam, trail, sigil, pop, impact, wings } from './vfx';
 
@@ -45,9 +45,9 @@ const FREE = [5, 7];   // always unlocked from the start (dash / block)
 const rdy = (n: number) => (C.st >= n || FREE.includes(n)) && C.cd[n] <= 0;
 const use = (n: number) => { infuse(n); techFx('claws', n, AP); C.mx[n] = CD[n] * cdm(); C.cd[n] = C.mx[n]; };
 
-function hit(e: any, d: number, ox: number, oy: number, kb: number, bleed = false) {
+function hit(e: any, d: number, ox: number, oy: number, kb: number, bleed = false, stagger = true) {
   if (e.dead) return;
-  hurt(e, d, ox, oy, kb); if (bleed) { e.bleed = 3.5; animStop(.045); }
+  hurt(e, d, ox, oy, kb); if (bleed) { e.bleed = 3.5; if (stagger) animStop(.045); }
   ctx.fx.burst(e.x, e.r, e.y, 4, 150, .35, 8, pal.core, 2, .5);
 }
 export function absorb(dmg: number) {
@@ -83,12 +83,194 @@ function curse() { use(9); sigImpact(P.x, P.y, 200, pal); animPose('rise'); anim
 
 const QD = 14;   // Queen of Anguish lasts 14s
 const Q: any = { wt: 0, et: 0, at: 0, sw: [], ex: [] };
-function queenNova(R: number, mul: number) {
-  for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, bd() * mul, P.x, P.y, 420, true); }
-  NV.push({ x: P.x, y: P.y, R, t: 0, dur: .7, s: 4 }); addShock(P.x, P.y, 10, R * 2, 1.3, .6); lensPulse(P.x, P.y, R * 1.6, 1, .7, true); shellFx(P.x, P.y, R * .8, pal, 1.4, 2); gush(P.x, P.y, pal, 50, 460); splat(P.x, P.y, R * .8, pal); V.shake = 1; snd.boom();
+// The tallest central thorn is the last to go dark. Each holds two seconds.
+const thornOrder = [0, 2, 4, 6, 5, 3, 1];
+function drawCrown(age: number, alpha: number) {
+  const fold = Math.min(1, Math.max(0, 1-G.qn/.42))**2;
+  const fx = ctx.fx, h = (100 + 4*Math.sin(age*3))*(1-fold) + 18*fold, y = P.y - 24*(1-fold);
+  const band: number[] = [];
+  for (let j = -3; j <= 3; j++) {
+    const u = j/3, x = P.x + j*17*(1-fold), z = y - 9*u*u*(1-fold);
+    const lit = Math.min(1, Math.max(0, (G.qn - thornOrder[j+3]*2)*4));
+    const len = (j === 0 ? 48 : 26 + (Math.abs(j)%2)*9) * (.4 + .6*lit);
+    const tx = x + u*10*(1-fold), ty = h + len*(1-fold);
+    band.push(x,h,z);
+    const tip = [x,h,z, x + u*2,h + len*.52,z-5, tx,ty,z-12];
+    stroke(tip, 12, .6, pal, alpha*(.18+.76*lit), 0, 1.55);
+    if (lit > 0) fx.p(tx,ty,z-12,0,0,0,.07, j===0 ? 13 : 8,pal.hot,4,0,0,alpha*lit);
+  }
+  stroke(band, 6, 6, pal, alpha, 0, 1.6);
+}
+
+// Pin the lash to the damage cone at cast time, even during a dash.
+function wingLash(w: any) {
+  const k = Math.min(1, w.t/.16), fade = Math.max(0, 1-Math.max(0,w.t-.16)/.24);
+  for (let i = -3; i <= 3; i++) {
+    const a = w.a + i*.26, reach = (360-9*Math.abs(i))*(1-.55*(1-k)**3);
+    const path: number[] = [];
+    for (let j = 0; j <= 7; j++) {
+      const u = j/7, r = 62 + (reach-62)*u;
+      const b = a + w.side*.35*(1-u)**2 + i*.055*(1-u);
+      path.push(w.x + Math.cos(b)*r, 16+18*Math.sin(u*Math.PI), w.y + Math.sin(b)*r);
+    }
+    stroke(path, 21, 1, pal, fade*.84, .65, 1.6);
+  }
+}
+
+// A wave of curved thorns travels out from the cast, leaving the centre clear.
+function thornWave(n: any, p: number) {
+  const progress = 1-(1-p)**3, radius = 62 + (n.R-62)*progress;
+  const alpha = Math.min(1, p*12, (1-p)*2);
+  for (let j = 0; j < 14; j++) {
+    const a = TAU*j/14, side = j%2 ? 1 : -1;
+    const path: number[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const u = k/6, b = a + side*.19*(1-u)**2, r = radius*(.52+.48*u);
+      path.push(n.x + Math.cos(b)*r, 8 + (n.final ? 80 : 44)*u*u, n.y + Math.sin(b)*r);
+    }
+    stroke(path, n.final ? 27 : 18, .8, pal, alpha*.86, .5, 1.7);
+  }
+}
+
+// Draw the seven crown points down to one seed, then split the floor along the same axes.
+function crownCollapse(u: number) {
+  const fx = ctx.fx, radius = 36 + 360*(1-u*u), alpha = Math.min(1, u*5);
+  fx.gnd(P.x, P.y, radius*.82, [0,0,0], .56*alpha, 3, 0, 4, 0, .6);
+  for (let j=0; j<7; j++) {
+    const a = j*TAU/7 - Math.PI/2, path: number[] = [];
+    for (let k=0; k<=8; k++) {
+      const v = k/8, b = a + v*v*(1-u)*.92, r = radius*(.55+.45*v);
+      path.push(P.x+Math.cos(b)*r, 8+v*65*(1-u), P.y+Math.sin(b)*r);
+    }
+    stroke(path, 20, 1, pal, alpha, .45, 1.8);
+  }
+  fx.gnd(P.x,P.y,radius,pal.core,.52*alpha,1,.1,0,0,1);
+}
+
+// The folded wings tear open into two enormous fans, then molt into falling embers.
+function bloodWings(t: number) {
+  const f = ctx.fx, x = P.x, y = P.y;
+  const core = Math.max(0,1-t/.78)**2, burst = 1-(1-Math.min(1,t/.44))**3;
+  if (core>0) {
+    f.orb(x,32,y,34+330*burst,pal.core,.47*core,2,t,7);
+    f.pil(x,y,78+60*burst,1120,pal.mid,.75*core,t,3);
+    f.pil(x,y,29,1350,pal.core,.58*core,t,4);
+  }
+  for (const side of [-1,1]) for (let j=0; j<13; j++) {
+    const age=t-.016*j;
+    if (age<=0 || age>1.26) continue;
+    const v=j/12, open=1-(1-Math.min(1,age/.38))**3;
+    const fade=Math.min(1,age*14,(1.26-age)*1.45);
+    const reach=(795-335*v)*open, path:number[]=[];
+    for(let k=0;k<=10;k++){
+      const u=k/10, curl=Math.sin(u*Math.PI);
+      const spread=(1-.4*v)*u+.22*curl;
+      const h=20+open*(78*curl+u*u*(215-170*v))*fade;
+      path.push(x+side*(46+reach*spread), h, y+reach*((v-.55)*1.3*u-.18*curl)+120*u*(1-fade));
+    }
+    f.rib(path,44,1,[0,0,0],.6*fade,4,.65);
+    stroke(path,32,1,pal,.9*fade,.58,1.85);
+    f.rib(path,3.5,.4,pal.hot,.55*fade,0,1);
+  }
+  // The outer pressure front fractures into seven scallops matching the crown.
+  for (let j=0;j<3;j++) {
+    const u=(t-j*.18)/1.13;
+    if (u<=0 || u>=1) continue;
+    const r=54+(1060-158*j)*(1-(1-u)**3), a=(1-u)**1.6, path:number[]=[];
+    for(let i=0;i<=84;i++){
+      const angle=i*TAU/84, tooth=Math.sin(7*angle+j+u*3);
+      const radius=r*(1+.063*tooth);
+      path.push(x+Math.cos(angle)*radius,18+26*tooth*tooth,y+Math.sin(angle)*radius);
+    }
+    f.rib(path,47,47,pal.mid,.45*a);
+    f.rib(path,11,11,pal.core,.76*a);
+    f.rib(path,2,2,pal.hot,.85*a);
+  }
+}
+
+// Active waves follow the Queen. Floor cuts and ejected debris stay where they landed.
+function shatteredCrown(n: any, play: boolean) {
+  const fx = ctx.fx, t = n.t;
+  bloodWings(t);
+  if (t < .58) thornWave(n,t/.58);
+  if (play && !n.molt && t>=.42) {
+    n.molt=true;
+    addShock(n.x,n.y,90,1500,1.18,.6);
+    snd.noise(.54,.09,2900,160); snd.tone(68,27,.85,.16,'sine');
+    for (const side of [-1,1]) for (let j=0;j<84;j++) {
+      const d=rnd(100,620);
+      fx.p(n.x+side*d,rnd(65,225),n.y+rnd(-245,205),side*rnd(40,270),
+        rnd(80,330),rnd(-130,130),rnd(.72,1.45),rnd(7,18),j%4 ? pal.core : pal.hot,
+        j%3 ? 5.4 : 2,.8,-680,.9);
+    }
+  }
+  for (let wave=0; wave<2; wave++) {
+    const elapsed = t - wave*.24;
+    if (elapsed < 0) continue;
+    if (play && !n.waves[wave]) {
+      n.waves[wave] = true;
+      if (wave) {
+        snd.noise(.62,.13,1350,85); snd.tone(91,34,.66,.18,'triangle');
+        addShock(n.x,n.y,120,1050,.8,.48); V.shake = Math.max(V.shake,.65);
+      }
+      for (let j=0; j<7; j++) {
+        const a = (j+wave*.5)*TAU/7 - Math.PI/2, c = Math.cos(a), s = Math.sin(a);
+        const r = wave ? 395 : 208, x = n.x+c*r, y = n.y+s*r;
+        sigGash(n.x+c*(r-148), n.y+s*(r-148), x+c*135, y+s*135, pal, wave ? 14 : 22);
+        for (let k=0; k<14; k++) {
+          const b = a+rnd(-.5,.5), speed = rnd(75,310);
+          fx.p(x,8,y,Math.cos(b)*speed,rnd(130,470),Math.sin(b)*speed,
+            rnd(.55,1.15),rnd(7,22),k%4 ? pal.core : pal.hot,k%3 ? 5.4 : 2,.65,-740,.84);
+        }
+      }
+    }
+    const rise = 1-(1-Math.min(1,elapsed/.17))**3;
+    const fade = Math.max(0,1-Math.max(0,elapsed-.27)/.83);
+    if (!fade || !rise) continue;
+    for (let j=0; j<7; j++) {
+      const a = (j+wave*.5)*TAU/7 - Math.PI/2, c = Math.cos(a), s = Math.sin(a);
+      const r = wave ? 395 : 208, x = n.x+c*r, y = n.y+s*r;
+      const height = (wave ? 230 : 325)*rise*fade*(.89+.11*Math.cos(j*3));
+      fx.gnd(x,y,85+65*(1-fade),[0,0,0],.85*fade,3,a,j,0,.7);
+      const path: number[] = [];
+      for (let k=0; k<=9; k++) {
+        const u = k/9, reach = rise*(132*u-95*u**3), bend = 38*u*u*(wave ? 1 : -1);
+        path.push(x+c*reach-s*bend, 4+height*u, y+s*reach+c*bend);
+      }
+      fx.rib(path,65,1,[0,0,0],.42*fade,4);
+      stroke(path, wave ? 39 : 54, .8, pal, fade, 0, 1.5);
+      fx.rib(path,5,.5,pal.hot,.62*fade,0,1);
+    }
+  }
+}
+
+function fxCrownBurst() {
+  for (let j=0;j<154;j++) {
+    const a=j*TAU/154, v=rnd(420,1320), c=Math.cos(a), s=Math.sin(a);
+    ctx.fx.p(P.x+c*40,18,P.y+s*40,c*v,rnd(75,420),s*v,rnd(.55,1.28),
+      rnd(7,20),j%5 ? pal.core : pal.hot,j%3 ? 2 : 5.4,.72,-630,.92);
+  }
+}
+
+function queenNova(R: number, mul: number, final = false) {
+  for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (R + e.r) * (R + e.r)) hit(e, bd() * mul, P.x, P.y, 420, true, false); }
+  NV.push({ queen: true, final, waves: [false,false], x: P.x, y: P.y, R, t: 0, dur: final ? 1.6 : .7 });
+  animPose(final ? 'burst' : 'rise'); animZoom(final ? .075 : .05); animStop(final ? .085 : .045);
+  sigVeins(P.x, P.y, final ? 285 : 220, pal, final ? 1.8 : 1.15);
+  if (final) {
+    animSlow(.45,.36); animZoom(.105);
+    V.flash=Math.max(V.flash,.38);
+    fxCrownBurst();
+    sigScar(P.x, P.y, 300, pal, true);
+    spawnGd('magma-fissure', P.x, P.y, {r: 305, color: '#a30920', speed: 1.25, life: 1.6, max: 2});
+    snd.tone(78,29,.95,.23,'sine'); snd.noise(.48,.14,3300,130);
+    V.shake = Math.max(V.shake,1.05);
+  }
+  addShock(P.x, P.y, 10, R*2, .85, .6); lensPulse(P.x, P.y, R, .65, .55, true);
+  gush(P.x, P.y, pal, 38, 380); splat(P.x, P.y, 175, pal); V.shake = Math.max(V.shake, .65); snd.boom();
 }
 /** Coronation: a blood nova throws everything back, then for 14s you reign: wing lashes, blood blades, impaling spikes, blood rain, 2x damage, fast cooldowns, invulnerable */
-export function startQueen() { G.qn = QD; Q.wt = .3; Q.et = 1; Q.at = 0; Q.sw.length = Q.ex.length = 0; V.flash = 1; impact(P.x, P.y, .12, pal); P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); queenNova(560, 9); }
+export function startQueen() { G.qn = QD; Q.wt = .3; Q.et = 1; Q.at = 0; Q.sw.length = Q.ex.length = 0; Q.side = 1; Q.rain = 0; Q.closing = false; P.hp = Math.min(P.mhp, P.hp + P.mhp * .3); queenNova(560, 9); }
 export const clawsSlots = () => STAGES.map((s, i) => ({ k: String(i + 1), n: s.s, cd: Math.max(0, C.cd[i + 1]), max: C.mx[i + 1] || 1, on: C.st >= i + 1 || FREE.includes(i + 1) }));
 
 export function tickClaws(dt: number) {
@@ -97,24 +279,61 @@ export function tickClaws(dt: number) {
   if (G.qn > 0) {
     const env = Math.min(1, G.qn * 2, (QD - G.qn) * 3);
     if (play) { G.qn -= dt; P.inv = Math.max(P.inv, .05); heal(P.mhp * .04 * dt);
-      Q.at -= dt; if (Q.at <= 0) { Q.at = .2; for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (150 + e.r) ** 2) hit(e, bd() * .9, P.x, P.y, 140, true); } }   // blood blades shred whatever is close
-      Q.wt -= dt; if (Q.wt <= 0) { Q.wt = .55; const tg = nearest(P.x, P.y, 420); if (tg) { const a0 = Math.atan2(tg.y - P.y, tg.x - P.x); Q.sw.push({ a: a0, t: 0 });   // wing lash toward the nearest enemy
-          for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > (360 + e.r) ** 2) continue; let da = Math.atan2(dy, dx) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < .85) { hit(e, bd() * 3.4, P.x, P.y, 300, true); heal(P.mhp * .004); } }
-          addShock(P.x, P.y, 10, 520, .7, .35); V.shake = Math.max(V.shake, .3); } }
+      Q.at -= dt; if (Q.at <= 0) { Q.at = .2; for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy < (150 + e.r) ** 2) hit(e, bd() * .9, P.x, P.y, 140, true, false); } }   // blood blades shred whatever is close
+      Q.wt -= dt; if (Q.wt <= 0) { Q.wt = .55; const tg = nearest(P.x, P.y, 420); if (tg) { const a0 = Math.atan2(tg.y - P.y, tg.x - P.x); Q.side *= -1; Q.sw.push({ x: P.x, y: P.y, side: Q.side, a: a0, t: 0 });   // wing lash toward the nearest enemy
+          for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y; if (dx * dx + dy * dy > (360 + e.r) ** 2) continue; let da = Math.atan2(dy, dx) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < .85) { hit(e, bd() * 3.4, P.x, P.y, 300, true, false); heal(P.mhp * .004); } }
+          addShock(P.x, P.y, 10, 360, .35, .35); V.shake = Math.max(V.shake, .14); } }
       Q.et -= dt; if (Q.et <= 0) { Q.et = 2.2; const tg = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 560 * 560).sort(() => Math.random() - .5).slice(0, 6); for (const e of tg) Q.ex.push({ x: e.x, y: e.y, t: 0, done: false, s: Math.random() * 9 }); }   // impaling spikes
     }
-    wings(P.x, P.y, env * 1.2, T, pal);
-    fx.gnd(P.x, P.y, 190, pal.mid, .32 * env, 0, 0, 0, 0, .7); fx.gnd(P.x, P.y, 150, pal.core, .5 * env, 1, .2, 0, 0, 1.2); sigil(P.x, P.y, 140, pal, .45 * env, 7, T * .5); fx.lit(P.x, P.y, 320, pal.core, .5 * env);
-    { const halo: number[] = []; for (let j = 0; j <= 28; j++) { const an = j / 28 * TAU + T * 1.4; halo.push(P.x + Math.cos(an) * 34, 98, P.y + Math.sin(an) * 34 * .9); } fx.rib(halo, 16, 16, pal.mid, .5 * env, 0, 0); fx.rib(halo, 4, 4, pal.hot, env, 8, 0); }   // crown of light
-    for (let k = 0; k < 6; k++) { const an = T * 3.2 + k / 6 * TAU; lance(P.x + Math.cos(an) * 112, P.y + Math.sin(an) * 112, an + Math.PI / 2, 84, pal, env); }   // six orbiting blood blades
-    for (let k = 0; k < 2; k++) fx.p(P.x + rnd(-440, 440), 330, P.y + rnd(-320, 320), rnd(-15, 15), -300, rnd(-15, 15), 1.1, 7, pal.core, 2, .3, -220, env);   // blood rain
-    for (let i = Q.sw.length - 1; i >= 0; i--) { const w = Q.sw[i]; if (play) w.t += dt; const k = Math.min(1, w.t / .18); crescent(P.x, P.y, w.a, 360 * (.6 + .4 * k), 1.7, k, pal, 36, 1 - Math.max(0, (w.t - .18) / .22)); if (w.t >= .4) Q.sw.splice(i, 1); }
+    const age = QD - G.qn, close = Math.max(0, Math.min(1, 1-G.qn/.92));
+    if (play && close > 0 && !Q.closing) {
+      Q.closing = true;
+      const sources = Array.from({length: 7}, (_, i) => ({
+        x: P.x + Math.cos(i*TAU/7)*295, y: P.y + Math.sin(i*TAU/7)*295
+      }));
+      sigDrain(sources, pal, .88); animPose('brace'); animZoom(.05);
+      snd.tone(58,235,.85,.12,'triangle'); snd.noise(.88,.085,175,2400);
+    }
+    if (close > 0) crownCollapse(close);
+    const lash = Q.sw.length ? Math.sin(Math.min(1,Q.sw[0].t/.4)*Math.PI) : 0;
+    wings(P.x, P.y, env*(.83 + .16*lash + .16*Math.exp(-age*3))*(1-.72*close), age, pal, false);
+    drawCrown(age, Math.min(1, age*5, Math.max(0,G.qn*6)));
+    fx.gnd(P.x, P.y, 158, [0,0,0], .48*env, 3, 0, 3, 0, .7);
+    fx.lit(P.x, P.y, 220, pal.core, .26*env);
+    // Six hooked petals mark the 150-unit damage zone and fold in for the finale.
+    for (let j = 0; j < 6; j++) {
+      const a = age*2.65 + j*TAU/6, path: number[] = [];
+      for (let b = 0; b <= 8; b++) {
+        const u = b/8, angle = a + .88*u, r = (86 + 64*u + 12*Math.sin(u*Math.PI))*(1-.7*close);
+        path.push(P.x + Math.cos(angle)*r, 12 + 14*u, P.y + Math.sin(angle)*r);
+      }
+      stroke(path, 18, .7, pal, .8*env, .55, 1.6);
+    }
+    if (play) Q.rain += dt*48;
+    while (Q.rain >= 1) {
+      Q.rain--;
+      const a = rnd(TAU), r = rnd(175,420);
+      fx.p(P.x + Math.cos(a)*r, 290, P.y + Math.sin(a)*r, -14, -290, 12, .88, 6, pal.core, 2, .3, -140, env*.75);
+    }
+
+    for (let i = Q.sw.length - 1; i >= 0; i--) {
+      const w = Q.sw[i]; if (play) w.t += dt;
+      if (w.t >= .4) Q.sw.splice(i,1); else wingLash(w);
+    }
     for (let i = Q.ex.length - 1; i >= 0; i--) { const x = Q.ex[i]; if (play) x.t += dt;
-      if (x.t < .4) { fx.gnd(x.x, x.y, 70 - 30 * (x.t / .4), pal.core, .9, 1, x.t, 0, 0, 1.3); fx.gnd(x.x, x.y, 50, [0, 0, 0], .5, 3, x.t, x.s, 0, .7); }
-      else { if (play && !x.done) { x.done = true; for (const e of E) { if (e.dead) continue; if ((e.x - x.x) ** 2 + (e.y - x.y) ** 2 < (95 + e.r) ** 2) hit(e, bd() * 7, x.x, x.y, 260, true); } NV.push({ x: x.x, y: x.y, R: 120, t: 0, dur: .45, s: 1 }); addShock(x.x, x.y, 8, 380, .7, .4); gush(x.x, x.y, pal, 18, 320); V.shake = Math.max(V.shake, .3); heal(P.mhp * .006); }
-        spikes(x.x, x.y, 70, 8, Math.min(1, (x.t - .4) / .18), pal, x.s, 190, false, 1 - Math.max(0, (x.t - .55) / .5)); }
+      if (x.t < .4) {
+        const u = x.t/.4;
+        fx.gnd(x.x, x.y, 95, pal.core, .66, 1, .14, 0, 0, 1.3);
+        fx.gnd(x.x, x.y, 75, [0,0,0], .65, 3, 0, x.s, 0, .7);
+        for (let j = 0; j < 3; j++) {
+          const a = x.s + j*TAU/3, c = Math.cos(a), s = Math.sin(a), r = 82 - 66*u;
+          stroke([x.x+c*94, 8, x.y+s*94, x.x+c*r, 14, x.y+s*r], 8, 1, pal, .8);
+        }
+      }
+      else { if (play && !x.done) { x.done = true; for (const e of E) { if (e.dead) continue; if ((e.x - x.x) ** 2 + (e.y - x.y) ** 2 < (95 + e.r) ** 2) hit(e, bd() * 7, x.x, x.y, 260, true, false); } sigGash(x.x - 48, x.y - 22, x.x + 48, x.y + 22, pal, 7); gush(x.x, x.y, pal, 18, 320); V.shake = Math.max(V.shake, .3); heal(P.mhp * .006); }
+        spikes(x.x, x.y, 78, 5, Math.min(1, (x.t - .4) / .18), pal, x.s, 190, false, Math.max(0, Math.min(1, (1.05-x.t)/.5))); }
       if (x.t >= 1.1) Q.ex.splice(i, 1); }
-    if (G.qn <= 0) { G.qn = 0; Q.sw.length = Q.ex.length = 0; if (play) queenNova(640, 14); }   // the reign ends in a collapse
+    if (G.qn <= 0) { G.qn = 0; Q.sw.length = Q.ex.length = 0; if (play) queenNova(640, 14, true); }   // the reign ends in a collapse
   }
   if (C.on) {
     if (!G.aim) G.aim = { x: P.x, y: P.y };
@@ -159,6 +378,7 @@ export function tickClaws(dt: number) {
     if (q.t >= q.dur) DR.splice(i, 1); }
   // novas
   for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur);
+    if (n.queen) { n.x = P.x; n.y = P.y; if (n.final) shatteredCrown(n,play); else thornWave(n, p); if (p >= 1) NV.splice(i, 1); continue; }
     ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); spikes(n.x, n.y, n.R * .85, 16, Math.min(1, p * 2.5), pal, n.s, 90, true, 1 - p * .8); if (p >= 1) NV.splice(i, 1); }
   // prisons
   for (let i = PR.length - 1; i >= 0; i--) { const q = PR[i]; if (play) q.t += dt; const g = Math.min(1, q.t / .35);

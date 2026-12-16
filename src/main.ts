@@ -12,7 +12,7 @@ import { RV, reaperSlots } from './reaper';
 import { PG, paragonSlots } from './paragon';
 import { NS, nullstarSlots } from './nullstar';
 import { P, G, V, ctx, rnd, E, rbReq } from './core';
-import { openSandbox } from './sandbox';
+import { openSandbox, openGallery } from './sandbox';
 import { update, stepFrame, hudData, newRun, newSandbox, rebirth, tryUlt, inp, recalc, WD, W, PD } from './game';
 import { resetWeapons, strikePillar } from './weapons';
 import { giveWeapon, infMap } from './fuse';
@@ -26,7 +26,7 @@ initScene(canvas);
 try { G.rb = parseInt(localStorage.getItem('ns3d_rb') || '0') || 0; } catch (e) {}
 recalc(); P.hp = P.mhp;
 ui.on.newRun = () => { snd.init(); newRun(); };
-ui.on.sandbox = () => { snd.init(); newSandbox(); openSandbox(); }; ui.on.snd = () => snd.init();
+ui.on.sandbox = () => { snd.init(); newSandbox(); openSandbox(); }; ui.on.gallery = () => { snd.init(); newSandbox(); openGallery(); }; ui.on.snd = () => snd.init();
 ui.on.sndSet = () => { snd.on = G.snd; };
 ui.on.resume = () => { ui.hide(); G.state = G.prev || 'play'; };
 function pause() { if (G.state === 'play') { G.prev = 'play'; G.state = 'pause'; ui.pause(); } }

@@ -115,8 +115,8 @@ three = __toESM(three, 1);
 		};
 		base.getHSL(hsl);
 		const core = new three.Color().setHSL((hsl.h + .04) % 1, Math.min(1, hsl.s * .45), .93);
-		const mid = new three.Color().setHSL(hsl.h, Math.min(1, Math.max(.75, hsl.s)), Math.min(.62, Math.max(.45, hsl.l)));
-		const deep = new three.Color().setHSL((hsl.h - .04 + 1) % 1, Math.min(1, Math.max(.78, hsl.s)), .28);
+		const mid = new three.Color().setHSL(hsl.h, (hsl.s < .3 ? hsl.s : Math.min(1, Math.max(.75, hsl.s))), Math.min(.62, Math.max(.45, hsl.l)));
+		const deep = new three.Color().setHSL((hsl.h - .04 + 1) % 1, (hsl.s < .3 ? hsl.s : Math.min(1, Math.max(.78, hsl.s))), .28);
 		const ink = new three.Color().setHSL((hsl.h - .05 + 1) % 1, Math.min(.85, hsl.s * .7), .045);
 		return {
 			core: "#" + core.getHexString(),

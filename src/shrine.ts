@@ -1,7 +1,7 @@
 import { fuseCast as infuse } from './fuse';
 import { spawnGd, preloadGd } from './gdfx';
-import { sigImpact } from './sig';
-import { animPose, animKick, animZoom, animStop } from './anim';
+import { sigImpact, sigGash, sigScar } from './sig';
+import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
 import { techFx } from './tfx';
 // Cursed Blood Shrine — crimson blood + invisible cutting power. Close-range, aggressive: blood projectiles, binding, spears, a Black Flash lunge,
 // a rotating blood shield, wide cleaves, tendril traps and a Shrine barrage. Every numbered ability is cast with its key (1-9). LMB = 1, RMB = 2.
@@ -10,7 +10,7 @@ import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
 import { bigRmb } from './rmbx';
-import { PAL, stroke, ink, lance, crescent, ringBurst, gush, sigil, pop, impact, lensPulse, lens, shellFx, runeRing, slash, tickSlashes, clearSlashes } from './vfx';
+import { PAL, stroke, ink, lance, crescent, ringBurst, gush, sigil, pop, impact, lensPulse, lens, runeRing, slash, tickSlashes, clearSlashes } from './vfx';
 
 let AP: any = { x: 0, y: 0 };
 const pal = PAL.shrine;
@@ -65,17 +65,170 @@ function cut(x: number, y: number, a: number, len: number, d: number) {
   if (d > 0) for (const e of E) { if (e.dead) continue; if (segDist(e.x, e.y, x, y, a, len / 2) < e.r + 14) hit(e, d, x, y, 40); }
 }
 /** Black Flash: black lightning with a crimson edge, radiating from a point. The signature hit of the power. */
-function bflash(x: number, y: number, R: number, big = false) {
+function bflash(x: number, y: number, R: number, big = false, follow = false) {
   animStop(big ? .1 : .07); animZoom(big ? .08 : .05); sigImpact(x, y, R, pal, big);
-  BF.push({ x, y, R, t: 0, dur: big ? .9 : .65, seed: Math.random() * 9 }); lensPulse(x, y, R * 1.6, 1, .55); addShock(x, y, 10, R * 4, 1, .45);
+  BF.push({ x, y, R, follow, t: 0, dur: big ? .9 : .65, seed: Math.random() * 9 }); lensPulse(x, y, R * 1.6, 1, .55); addShock(x, y, 10, R * 4, 1, .45);
   V.shake = Math.max(V.shake, big ? 1 : .6); gush(x, y, pal, big ? 50 : 30, big ? 480 : 380); snd.boom();
 }
-function blast(x: number, y: number, R: number, d: number, big = false) {
+function blast(x: number, y: number, R: number, d: number, big = false, follow = false) {
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 220); }
   if (big) sigImpact(x, y, R, pal);
-  NV.push({ x, y, R, t: 0, dur: .5, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .3); gush(x, y, pal, big ? 34 : 16, big ? 380 : 260); snd.boom();
+  NV.push({ x, y, R, follow, t: 0, dur: .5, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .3); gush(x, y, pal, big ? 34 : 16, big ? 380 : 260); snd.boom();
 }
-export function startShrineUlt() { UL.push({ x: P.x, y: P.y, seed: Math.random() * 6, t: 0, dur: 8, tk: 0, ft: 1.2 }); SHR.ult = 8; bflash(P.x, P.y, 300, true); V.flash = Math.max(V.flash, .6); }
+export function startShrineUlt() {
+  UL.push({ x:P.x, y:P.y, seed:Math.random()*6, t:0, dur:8, tk:0, ft:1.2 });
+  SHR.ult=8;
+  animPose('rise'); bflash(P.x,P.y,300,true,true);
+  V.flash=Math.max(V.flash,.39);
+  snd.tone(164,55,1.3,.14,'triangle'); snd.noise(.78,.085,140,1740);
+}
+
+const shrineUnit = (v:number) => Math.max(0,Math.min(1,v));
+// A gate is six rigid beams. The same pieces peel off and tumble in the blast.
+function gatePiece(path:number[], w:number, alpha:number) {
+  const f=ctx.fx;
+  f.rib(path,w*1.65,w*1.65,pal.mid,.33*alpha);
+  f.rib(path,w*1.22,w*1.22,[0,0,0],.6*alpha,4);
+  f.rib(path,w,w,[0,0,0],alpha,4);
+  f.rib(path,2.4,2.4,pal.core,.84*alpha);
+}
+function shrineGate(index:number, seed:number, rise:number, pressure:number, flight:number) {
+  if(rise<=0 || flight>=1) return;
+  const a=seed+index*TAU/8, c=Math.cos(a), s=Math.sin(a);
+  const r=502-118*pressure, h=(index%2 ? 181 : 233)*rise, width=97;
+  const alpha=rise*(1-flight)**1.4;
+  for(let k=0;k<6;k++){
+    const side=k%2 ? 1 : -1, post=k<2, roof=k>=4;
+    const u=post ? side*width*.65 : roof ? side*width*.62 : 0;
+    const v=post ? h*.49 : roof ? h : h*(k===2?.67:.88);
+    const spin=flight*(4+index%3+k*.65)*side, cs=Math.cos(spin), sn=Math.sin(spin);
+    const distance=r+flight*(288+48*k);
+    const height=v+flight*(1-flight)*(486+90*k)-flight*v;
+    const along=u+flight*side*(82+24*k);
+    const path:number[]=[];
+    for(let j=-1;j<=1;j++){
+      const dx=post ? 0 : j*width*(roof ? .62 : .99);
+      const dy=post ? j*h*.49 : roof ? (j===side?24:j===0?3:0)*rise : 0;
+      const lateral=along+dx*cs-dy*sn;
+      path.push(P.x+c*distance-s*lateral,5+height+dx*sn+dy*cs,P.y+s*distance+c*lateral);
+    }
+    gatePiece(path,roof?23:post?19:12,alpha);
+  }
+  if(flight===0) {
+    const f=ctx.fx, x=P.x+c*r, y=P.y+s*r;
+    f.gnd(x,y,124,pal.mid,.42*rise,0,0,index,0,1);
+    f.p(x,h*.72,y,0,0,0,.08,27,pal.hot,4,0,0,.74*alpha);
+  }
+}
+
+// Four opposing blades approach the caster. The final cut opens along these same axes.
+function shrineCross(seed:number, reach:number, gap:number, width:number, alpha:number) {
+  const f=ctx.fx;
+  for(let j=0;j<4;j++){
+    const a=seed+TAU*(j+.5)/4, c=Math.cos(a), s=Math.sin(a);
+    const path=[P.x+c*gap,18,P.y+s*gap,P.x+c*reach,18,P.y+s*reach];
+    f.rib(path,width*1.8,6,pal.mid,.52*alpha);
+    f.rib(path,width,2,[0,0,0],.98*alpha,4);
+    for(const side of [-1,1]){
+      const off=side*width*.46;
+      f.rib([path[0]-s*off,20,path[2]+c*off,path[3],20,path[5]],4,1,pal.core,alpha);
+    }
+    f.rib(path,2.4,.6,pal.hot,alpha);
+  }
+}
+
+function shrineDomain(u:any, play:boolean) {
+  const f=ctx.fx, t=u.t, rise=1-(1-shrineUnit(t/1.1))**3;
+  const pressure=shrineUnit((t-6.85)/1.15)**2, radius=540*rise;
+  f.gnd(P.x,P.y,radius,[0,0,0],.89,3,t*.12,u.seed,0,.7);
+  f.gnd(P.x,P.y,radius,pal.core,.72,1,.15,0,0,1.2);
+  lens(P.x,P.y,565,.17+.52*pressure,true);
+  for(let j=0;j<8;j++){
+    const g=shrineUnit((t-j*.12)/.48);
+    shrineGate(j,u.seed,1-(1-g)**3,pressure,0);
+    if(play && g>=.85 && !(u.opened & (1<<j))){
+      u.opened=(u.opened||0)|(1<<j);
+      const a=u.seed+j*TAU/8;
+      f.burst(P.x+Math.cos(a)*502,9,P.y+Math.sin(a)*502,19,240,.52,8,pal.core,2,.73);
+      snd.tone(130-j*6,49,.25,.085,'triangle');
+    }
+  }
+  if(t>6.85){
+    if(play && !u.closing) {
+      u.closing=true; animPose('brace'); animZoom(.055);
+      snd.noise(.98,.12,180,4200); snd.tone(79,360,1.05,.095,'triangle');
+    }
+    shrineCross(u.seed,850,46+540*(1-pressure),9+43*pressure,Math.min(1,(t-6.85)*3));
+  }
+  if(play && t>7.74 && !u.slow){ u.slow=true; animSlow(.38,.36); }
+}
+
+function shatterShrine(u:any) {
+  const a=u.seed+Math.PI/4;
+  for(let j=0;j<2;j++){
+    const angle=a+j*Math.PI/2;
+    slash(P.x,P.y,angle,1450,2.7,pal);
+    const dx=Math.cos(angle)*680, dy=Math.sin(angle)*680;
+    sigGash(P.x-dx,P.y-dy,P.x+dx,P.y+dy,pal,32);
+  }
+  blast(P.x,P.y,540*.85,sd()*7,true,true);
+  sigScar(P.x,P.y,300,pal,true);
+  NV.push({ ruin:true, seed:u.seed, t:0, dur:1.85, fronts:[] });
+  animPose('burst'); animStop(.12); animZoom(.11);
+  V.shake=Math.max(V.shake,1.46); V.flash=Math.max(V.flash,.34);
+  lensPulse(P.x,P.y,960,1.26,.85,true);
+  snd.tone(74,26,1.22,.25,'sine'); snd.noise(.56,.13,4650,130);
+}
+
+function shrineRuin(n:any, play:boolean) {
+  const t=n.t, f=ctx.fx, x=P.x, y=P.y;
+  const expansion=1-(1-shrineUnit(t/.38))**3, core=(1-shrineUnit(t/.86))**2;
+  if(core>0){
+    shrineCross(n.seed,560+650*expansion,15,12+118*core,Math.sqrt(core));
+    f.orb(x,30,y,26+325*expansion,pal.mid,.68*core,2,t,4);
+    f.pil(x,y,98,1350,pal.mid,.76*core,t,1);
+    f.pil(x,y,33,1460,pal.core,.58*core,t,2);
+  }
+  for(let i=0;i<8;i++){
+    const elapsed=Math.max(0,t-.055*(i%2));
+    shrineGate(i,n.seed,1,1,shrineUnit(elapsed/1.46));
+    const a=n.seed+i*TAU/8, c=Math.cos(a), s=Math.sin(a);
+    const v=shrineUnit(elapsed/1.17);
+    if(v>=1) continue;
+    const path:number[]=[];
+    for(let k=0;k<=10;k++){
+      const q=k/10, r=45+q*(280+660*expansion);
+      const offset=Math.sin(k*91+i*43+Math.floor(t*15))*(38+42*q)*Math.sin(q*Math.PI);
+      path.push(x+c*r-s*offset,17+38*q,y+s*r+c*offset);
+    }
+    f.rib(path,52,2,[0,0,0],.94*(1-v),4);
+    f.rib(path,15,1,pal.core,.72*(1-v),8);
+    f.rib(path,2,.7,pal.hot,.93*(1-v));
+  }
+  for(let j=0;j<3;j++){
+    const elapsed=t-j*.2;
+    if(elapsed<0 || elapsed>=1.4) continue;
+    const v=elapsed/1.4, fade=(1-v)**1.7, radius=36+(1080-j*181)*(1-(1-v)**3);
+    const rim:number[]=[];
+    for(let k=0;k<=64;k++){
+      const a=n.seed+TAU*k/64, r=radius*(1+.055*Math.cos(a*8+t*7));
+      rim.push(x+Math.cos(a)*r,10+26*(k%2),y+Math.sin(a)*r);
+    }
+    gatePiece(rim,27,fade);
+    f.gnd(x,y,radius,pal.core,.47*fade,1,.12,0,0,1.2);
+    if(play && !n.fronts[j]){
+      n.fronts[j]=true;
+      addShock(x,y,16,1840-255*j,1.48-.23*j,.68);
+      if(j){ snd.noise(.62,.12,2400,90); snd.tone(117-j*16,37,.63,.16,'triangle'); }
+      for(let k=0;k<120;k++){
+        const a=k*TAU/120+n.seed, c=Math.cos(a), s=Math.sin(a), speed=rnd(330,1220);
+        const r=j===1?384:46;
+        f.p(x+c*r,16,y+s*r,c*speed,rnd(100,510),s*speed,rnd(.6,1.47),rnd(6,19),
+          k%5?pal.core:pal.hot,k%3?5.4:2,.7,-710,.88);
+      }
+    }
+  }
+}
 
 export function tickShrine(dt: number) {
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; const T = performance.now() * .001; const pr = (n: number) => (G.cast as number[]).includes(n);
@@ -174,7 +327,7 @@ export function tickShrine(dt: number) {
     const ring: number[] = []; for (let j = 0; j <= 28; j++) { const an = j / 28 * TAU + T * 1.2; ring.push(P.x + Math.cos(an) * 54, 22, P.y + Math.sin(an) * 54); } fx.rib(ring, 5, 5, pal.core, .6 * al * (.4 + .6 * f), 8, 0);
     fx.gnd(P.x, P.y, 78, pal.mid, .35 * al * f, 0, 0, 0, 0, .8); fx.gnd(P.x, P.y, 64, pal.core, .5 * al * f, 1, .3, 0, 0, 1.1); }
   // ---- Black Flash visuals ----
-  for (let i = BF.length - 1; i >= 0; i--) { const b = BF[i]; if (play) b.t += dt; const k = b.t / b.dur; if (k >= 1) { BF.splice(i, 1); continue; } const env = 1 - k, grow = Math.min(1, b.t / .07);
+  for (let i = BF.length - 1; i >= 0; i--) { const b = BF[i]; if (b.follow) { b.x=P.x; b.y=P.y; } if (play) b.t += dt; const k = b.t / b.dur; if (k >= 1) { BF.splice(i, 1); continue; } const env = 1 - k, grow = Math.min(1, b.t / .07);
     fx.gnd(b.x, b.y, b.R * (.45 + .75 * grow), pal.mid, .22 * env, 0, 0, 0, 0, .9); fx.gnd(b.x, b.y, b.R * (.4 + .6 * grow), [0, 0, 0], .95 * env, 3, k, b.seed, 0, 1.3); fx.gnd(b.x, b.y, b.R * .55 * grow, [0, 0, 0], .9 * env, 0, 0, 0, 0, 1);
     for (let q = 0; q < 9; q++) { const base = q / 9 * TAU + b.seed, fr = ((Math.sin(q * 91.7 + b.seed) * 43758.5) % 1 + 1) % 1, L = b.R * (.55 + .55 * fr) * grow, pts: number[] = [];
       for (let j = 0; j <= 8; j++) { const u = j / 8, o = (j > 0 && j < 8 ? (Math.random() - .5) * 46 * Math.sin(u * Math.PI) : 0); pts.push(b.x + Math.cos(base) * L * u - Math.sin(base) * o, 26, b.y + Math.sin(base) * L * u + Math.cos(base) * o); }
@@ -183,15 +336,23 @@ export function tickShrine(dt: number) {
     ringBurst(b.x, b.y, b.R * 1.2, Math.min(1, k * 1.4), pal); }
   tickSlashes(dt);
   // ---- ULTIMATE — Malevolent Shrine: a black domain spreads out, shrine pillars rise at its rim, and the whole field is cut apart without pause ----
-  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; SHR.ult = Math.max(0, u.dur - u.t); const man = 1 - Math.pow(1 - Math.min(1, u.t / 1.1), 3), env = Math.min(1, (u.dur - u.t) * 2), R = 540;
-    fx.gnd(u.x, u.y, R * man * 1.06, pal.mid, .22 * env, 0, 0, 0, 0, .5); fx.gnd(u.x, u.y, R * man, [0, 0, 0], .85 * env, 3, u.t * .12, u.seed, 0, .7); fx.gnd(u.x, u.y, R * man, pal.core, .85 * env, 1, .2, 0, 0, 1.2);
-    fx.gnd(u.x, u.y, R * .55 * man, pal.mid, .35 * env, 2, 0, 5, -T * .15, 1.3); runeRing(u.x, u.y, R * .8 * man, .4 * env, pal, T, 12, 5); lens(u.x, u.y, R * 1.05, .22 * env, true);
-    for (let k = 0; k < 8; k++) { const an = k / 8 * TAU + u.seed, rise = Math.min(1, Math.max(0, (u.t - .12 * k) / .55)); fx.pil(u.x + Math.cos(an) * R * .93, u.y + Math.sin(an) * R * .93, 10, 30 + 190 * rise, pal.mid, .8 * env, T, k); }
-    if (Math.random() < .6) { const an = Math.random() * TAU, rr = Math.sqrt(Math.random()) * R * man; fx.p(u.x + Math.cos(an) * rr, 4, u.y + Math.sin(an) * rr, 0, 70 + Math.random() * 60, 0, 1.4, 9, pal.core, 0, .3, 0, env); }
+  for(let i=UL.length-1;i>=0;i--){
+    const u=UL[i]; u.x=P.x; u.y=P.y;
+    if(play) u.t+=dt;
+    SHR.ult=Math.max(0,u.dur-u.t);
+    const R=540;
+    shrineDomain(u,play);
     if (play) { P.hp = Math.min(P.mhp, P.hp + P.mhp * .03 * dt); u.tk -= dt; u.ft -= dt;
       if (u.tk <= 0 && u.t > .5) { u.tk = .05; for (let q = 0; q < 4; q++) { const an = Math.random() * TAU, rr = Math.sqrt(Math.random()) * R * .95; cut(u.x + Math.cos(an) * rr, u.y + Math.sin(an) * rr, Math.random() * Math.PI, 150 + Math.random() * 240, sd() * .3); } }
       if (u.ft <= 0 && u.t > 1) { u.ft = 1.5; const e = nearest(P.x, P.y, 480); if (e) { bflash(e.x, e.y, 130); blast(e.x, e.y, 130, sd() * 4.5); heal(.02); } }
-      if (u.t >= u.dur) { const a0 = Math.random() * Math.PI; slash(u.x, u.y, a0, R * 2.2, 2.4); slash(u.x, u.y, a0 + Math.PI / 2, R * 2.2, 2.4); blast(u.x, u.y, R * .85, sd() * 7, true); lensPulse(u.x, u.y, R * 1.4, 1, .7, true); addShock(u.x, u.y, 10, 1100, 1.2, .6); UL.splice(i, 1); SHR.ult = 0; } } }
-  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
-  void shellFx;
+      if(u.t>=u.dur){ shatterShrine(u); UL.splice(i,1); SHR.ult=0; }
+    }
+  }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (n.follow) { n.x=P.x; n.y=P.y; } if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); if(n.ruin){
+      shrineRuin(n,play);
+      if(p>=1) NV.splice(i,1);
+      continue;
+    }
+    ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+
 }

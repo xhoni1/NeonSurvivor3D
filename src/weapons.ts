@@ -145,8 +145,10 @@ function tMine(dt: number) {
 
 /* ---------- Light Pillar ---------- */
 const PT: any[] = [], PS: any[] = []; const LAV = [1.4, 1.2, 2.2];
-export function strikePillar(x: number, y: number, rad: number, dmg: number, col = LAV, big = false) {
-  PS.push({ x, y, rad, d: dmg, t: 0, col, big, hit: false });
+export function strikePillar(x: number, y: number, rad: number, dmg: number, col = LAV, big = false, follow = false) {
+  const pillar = { x, y, rad, d: dmg, t: 0, col, big, follow, hit: false };
+  PS.push(pillar);
+  return pillar;
 }
 function fPillar(w: any, dt: number) {
   w.t -= dt; if (w.t > 0) return; const L = w.lv; const cand = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 460 * 460); if (!cand.length) return; w.t = cool(w, 2.6, .12, 1);
@@ -158,7 +160,7 @@ function tPillar(dt: number) {
     fx.gnd(p.x, p.y, p.rad * 1.15, [.8, .7, 1.2], .8, 4, k, i, k * 3, 1.3);
     if (p.t <= 0) { strikePillar(p.x, p.y, p.rad, p.d); PT[i] = PT[PT.length - 1]; PT.pop(); } }
   for (let i = PS.length - 1; i >= 0; i--) {
-    const s = PS[i]; s.t += dt; const dur = s.big ? .8 : .55; const k = s.t / dur;
+    const s = PS[i]; if (s.follow) { s.x = P.x; s.y = P.y; } s.t += dt; const dur = s.big ? .8 : .55; const k = s.t / dur;
     if (!s.hit && s.t > .05) { s.hit = true; for (const e of E) { if (e.dead) continue; const dx = e.x - s.x, dy = e.y - s.y; if (dx * dx + dy * dy < (s.rad + e.r) * (s.rad + e.r)) hurt(e, s.d, s.x, s.y, 120); }
       fx.gnd(s.x, s.y, s.rad * 1.9, [.7, .6, 1.4], 1, 1, 0, 0, 0, 1.3); fx.gnd(s.x, s.y, s.rad * 1.6, [0, 0, 0], 1, 3, 0, s.x, 0, .8);
       fx.burst(s.x, 10, s.y, s.big ? 50 : 26, 300, .9, 12, [1.8, 1.5, 2.4], 2, 1.6); fx.burst(s.x, 10, s.y, 20, 200, .8, 9, [2.2, 1.2, .5], 2, 1.2);

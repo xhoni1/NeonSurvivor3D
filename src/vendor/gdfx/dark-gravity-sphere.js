@@ -4472,7 +4472,7 @@ three = __toESM(three, 1);
 			elapsed = three.MathUtils.clamp(seconds, 0, duration);
 			group.visible = elapsed < duration;
 			if (elapsed > 0 && group.visible && !cast) {
-				cast = new DarkGravitySphereVFX({ scale: settings.size }, group);
+				cast = new DarkGravitySphereVFX({ scale: settings.size * (options.__k || 1) }, group); /* NS3D: __k = game scale, the effect resets its own group scale */
 				activeCasts++;
 			}
 			if (group.visible) cast?.setProgress(elapsed / duration, view);

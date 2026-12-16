@@ -99,7 +99,7 @@ export function drawHand(x: number, y: number, ang: number, size: number, rise: 
   f.p(tx, ty, tz, 0, 0, 0, .1, size * .5, pal.hot, 0, 0, 0, .35 * al);
 }
 /** ghost hands rise from the floor on a ring of radius R around (x,y), reach inward, then sink away */
-export function sigHands(x: number, y: number, R: number, n: number, pal: Pal, dur: number) { add('hands', dur, { x, y, R: Math.min(R, 260), n, pal, s: Math.random() * 90 }); }
+export function sigHands(x: number, y: number, R: number, n: number, pal: Pal, dur: number, follow = false) { add('hands', dur, { x, y, follow, R: Math.min(R, 260), n, pal, s: Math.random() * 90 }); }
 /** soul wisps: glowing heads on curling tails drifting up and around (x,y) */
 export function sigWisps(x: number, y: number, R: number, n: number, pal: Pal, dur: number, follow = false) { add('wisps', dur, { x, y, R: Math.min(R, 260), n, pal, follow, s: Math.random() * 90 }); }
 
@@ -195,7 +195,7 @@ export function tickSig(dt: number) {
         f.rib(pts, 9, 1, pal.core, .75 * fa, 7, 1); f.rib(pts, 2.4, .4, pal.hot, .9 * fa, 0, 1);
         if (play) f.p(A.x + c * fr + nx * lat, rnd(6, 50), A.y + s * fr + nz * lat, c * 60 + rnd(-40, 40), rnd(30, 120), s * 60 + rnd(-40, 40), rnd(.4, .8), rnd(5, 10), Math.random() < .4 ? pal.hot : pal.core, 1, .6, 0, fa); }
       f.gnd(A.x + c * fr * .6, A.y + s * fr * .6, A.width * .9, pal.mid, .22 * fa, 0, 0, 0, 0, .6); }
-    else if (q.k === 'hands') { for (let k = 0; k < A.n; k++) { const a = k / A.n * TAU + hr(A.s + k) * .3, t0 = k * .05, rise = clamp((q.t - t0) / .45) * (1 - clamp((q.t - (q.dur - .5)) / .5)), bx = A.x + Math.cos(a) * A.R, bz = A.y + Math.sin(a) * A.R;
+    else if (q.k === 'hands') { if (A.follow) { A.x = P.x; A.y = P.y; } for (let k = 0; k < A.n; k++) { const a = k / A.n * TAU + hr(A.s + k) * .3, t0 = k * .05, rise = clamp((q.t - t0) / .45) * (1 - clamp((q.t - (q.dur - .5)) / .5)), bx = A.x + Math.cos(a) * A.R, bz = A.y + Math.sin(a) * A.R;
         if (rise > 0) drawHand(bx, bz, a + Math.PI, 70 + 20 * hr(A.s + k * 3), Math.pow(rise, .7), .6 + .8 * clamp((q.t - t0 - .3) / .5), pal, env, T, k); }
       f.gnd(A.x, A.y, A.R * 1.05, pal.mid, .25 * env, 0, 0, 0, 0, .6); }
     else if (q.k === 'wisps') { const cx = A.follow ? P.x : A.x, cy = A.follow ? P.y : A.y; for (let k = 0; k < A.n; k++) { const ph = hr(A.s + k), a0 = ph * TAU, sp = .5 + hr(A.s + k * 3) * .7, u = (q.t * sp * .6 + ph) % 1, pts: number[] = [];

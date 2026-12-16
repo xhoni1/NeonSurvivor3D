@@ -62,15 +62,121 @@ function walk() {
 }
 const heal = (pct: number) => { P.hp = Math.min(P.mhp, P.hp + P.mhp * pct); };
 function hit(e: any, d: number, ox: number, oy: number, kb: number) { if (!e.dead) hurt(e, d, ox, oy, kb); }
-function blast(x: number, y: number, R: number, d: number, big = false) {
+function blast(x: number, y: number, R: number, d: number, big = false, follow = false) {
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 200); }
-  NV.push({ x, y, R, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .25); gush(x, y, pal, big ? 34 : 14, big ? 380 : 250); snd.boom();
+  NV.push({ x, y, R, follow, t: 0, dur: .55, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .8, .45); V.shake = Math.max(V.shake, big ? .6 : .25); gush(x, y, pal, big ? 34 : 14, big ? 380 : 250); snd.boom();
 }
 /** the soul leaves the body: a ghost rises from (x,y) and a few wisps stream to the caster */
 function rip(e: any, healPct: number, n = 3) { e.souled = 1; const xp = (e.xp || 1) * .6 / n; for (let i = 0; i < n; i++) soulWisp(e.x + rnd(-10, 10), e.y + rnd(-10, 10), healPct / n, xp);   /* the souls you rip give XP when they reach you */ NV.push({ x: e.x, y: e.y, R: 70, t: 0, dur: .4, s: 3 }); pop(e.x, e.y, 56, pal, .25); }
 function addThrall(x: number, y: number, life: number) { if (TH.length < 14) TH.push({ x, y, a: Math.random() * TAU, life, max: life, tk: 0, seed: Math.random() * 9 }); }
-/** Midnight (stage-1 version): a sky clock tolls every 1.2s tearing souls from every nearby enemy, ghost thralls rise, twelve strikes at the end. */
-export function startAethUlt() { animPose('rise'); animZoom(.08); sigHands(P.x, P.y, 250, 12, pal, 3.6); UL.push({ t: 0, dur: 4.4, tk: 0, slam: false }); AE.ult = 4.4; V.flash = Math.max(V.flash, .6); lensPulse(P.x, P.y, 520, 1, .8, true); addShock(P.x, P.y, 10, 900, 1, .5); snd.boom(); }
+export function startAethUlt() {
+  animPose('rise'); animZoom(.08); sigHands(P.x,P.y,250,12,pal,3.6,true);
+  UL.push({ t:0, dur:4.4, tk:0, slam:false });
+  AE.ult=4.4; V.flash=Math.max(V.flash,.42);
+  lensPulse(P.x,P.y,520,1,.8,true); addShock(P.x,P.y,10,900,1,.5);
+  snd.boom(); toll(110);
+}
+
+function toll(hz:number) {
+  snd.tone(hz,hz*.98,1.45,.13);
+  snd.tone(hz*2.01,hz*2,.93,.07);
+  snd.tone(hz*4.17,hz*4.14,.46,.045,'triangle');
+}
+
+const midnightUnit=(v:number)=>Math.min(1,Math.max(0,v));
+
+// Each hour is a separate section of the clock rim, with its own hinge and flight path.
+function hourRim(radius:number, rise:number, age=0) {
+  const f=ctx.fx;
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12-Math.PI/2, c=Math.cos(a), s=Math.sin(a);
+    const flight=midnightUnit(age/(1.1+.24*(i%4)));
+    if(flight>=1) continue;
+    const fade=rise*(1-flight*flight), r=radius+(850-95*(i%3))*flight;
+    const h=10+(210+70*(i%4))*4*flight*(1-flight);
+    const spin=flight*(i%2?7:-9);
+    const point=(along:number,up:number,depth:number)=>{
+      const offset=along*Math.cos(spin)-up*Math.sin(spin);
+      return [P.x+c*(r+depth)-s*offset,h+up*Math.cos(spin)+along*Math.sin(spin),P.y+s*(r+depth)+c*offset];
+    };
+    const arc:number[]=[];
+    for(let j=-5;j<=5;j++){
+      const q=j*.049;
+      arc.push(...point(radius*Math.sin(q),0,radius*(Math.cos(q)-1)));
+    }
+    f.rib(arc,20,20,[0,0,0],.95*fade,4,0);
+    f.rib(arc,9,9,pal.core,.84*fade,0,0);
+    f.rib(arc,2,2,pal.hot,fade,0,0);
+    const height=(i%3===0?178:105)*rise;
+    const shard=[...point(0,0,0),...point(0,height*.64,8),...point(0,height,24)];
+    f.rib(shard,35,1,pal.mid,.8*fade,0,0);
+    f.rib(shard,23,1,[0,0,0],fade,4,0);
+    f.rib(shard,5,1,pal.hot,fade,0,0);
+  }
+}
+
+function midnightClock(t:number, drop:number) {
+  const rise=1-(1-midnightUnit(t/.84))**3;
+  const r=460*rise;
+  if(!r) return;
+  clockFace(P.x,P.y,r,pal,.88*rise,t,-TAU*2*(1-midnightUnit(t/4.35)));
+  hourRim(r*1.04,rise);
+  if(t<3.5) return;
+  const f=ctx.fx, h=40+520*(1-drop);
+  // Draw the captured souls down the twelve spokes into the falling core.
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12-Math.PI/2, line:number[]=[];
+    for(let j=0;j<=12;j++){
+      const q=j/12, d=r*1.04*(1-q), angle=a+Math.sin(q*Math.PI)*.48*(1-drop);
+      line.push(P.x+Math.cos(angle)*d,10+(h-10)*q*q,P.y+Math.sin(angle)*d);
+    }
+    f.rib(line,3,23,pal.core,.65*drop,0,0);
+    f.rib(line,1,5,pal.hot,drop,0,0);
+  }
+  f.orb(P.x,h,P.y,36+116*Math.sin(drop*Math.PI),pal.core,.95,2,t,4);
+  lens(P.x,P.y,570-390*drop,.85*drop,true);
+}
+
+function breakMidnight() {
+  sigImpact(P.x,P.y,320,pal,true);
+  animPose('burst'); animStop(.12); animZoom(.115);
+  V.shake=Math.max(V.shake,1.5); V.flash=Math.max(V.flash,.63);
+  lensPulse(P.x,P.y,960,1.22,.86,true);
+  addShock(P.x,P.y,20,1850,1,.56);
+  toll(82); snd.tone(92,23,1.25,.23); snd.noise(.76,.13,4300,125);
+  gush(P.x,P.y,pal,145,880);
+  NV.push({ midnight:true,t:0,dur:1.85,echo:false });
+}
+
+function brokenHours(n:any, play:boolean) {
+  const f=ctx.fx, t=n.t, x=P.x, y=P.y;
+  const core=(1-midnightUnit(t/.88))**2;
+  hourRim(460*1.04,1,t);
+  if(core>0){
+    f.pil(x,y,152,1380,pal.core,.74*core,t,4);
+    f.pil(x,y,49,1460,pal.hot,.86*core,t,2);
+    f.orb(x,35,y,44+590*(1-core),pal.core,.86*core,2,t,3);
+  }
+  if(play && !n.echo && t>=.32){
+    n.echo=true;
+    addShock(x,y,30,1420,.95,.64); gush(x,y,pal,72,710);
+    snd.boom(); V.shake=Math.max(V.shake,.7);
+  }
+  // Jagged fractures race outward before the banshee waves pass over them.
+  const spread=1-(1-midnightUnit(t/.43))**3, fade=1-midnightUnit(t/1.46);
+  if(fade<=0) return;
+  for(let i=0;i<12;i++){
+    const a=(i+.5)*TAU/12, pts:number[]=[];
+    for(let j=0;j<=14;j++){
+      const v=j/14, r=spread*v*(860+90*Math.cos(i*7));
+      const bend=a+.13*Math.sin(j*15+i*31)*(1-v*.66);
+      pts.push(x+Math.cos(bend)*r,8,y+Math.sin(bend)*r);
+    }
+    f.rib(pts,42,2,[0,0,0],.95*fade,4,0);
+    f.rib(pts,17,1,pal.core,.84*fade,0,0);
+    f.rib(pts,4,1,pal.hot,fade*fade,0,0);
+  }
+}
 
 let errT = 0;
 /** never let a bug in Aethora's effects freeze the game: errors are caught, logged once a second, and the effect lists are cleared */
@@ -171,7 +277,7 @@ function tickAethIn(dt: number) {
     if (play) { for (const e of E) { if (e.dead || (e.x - h.x) ** 2 + (e.y - h.y) ** 2 > (R + e.r) ** 2) continue; if (e.type < 4) e.hold = Math.max(e.hold || 0, .3); else e.sil = Math.max(e.sil, .5); fx.p(e.x, e.r + 10, e.y, 0, 0, 0, .1, 22, pal.hot, 4, 0, 0, .8 * al); }
       if (!h.done && h.t >= h.dur) { h.done = true; sigImpact(h.x, h.y, h.R, pal, false); animStop(.08); animZoom(.06); for (const e of E) { if (!e.dead && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < (h.R + e.r) ** 2) { hit(e, md() * 4.2, h.x, h.y, 260); soulWisp(e.x, e.y, .003); } } blast(h.x, h.y, h.R, 0, true); lensPulse(h.x, h.y, h.R * 1.8, 1, .6, true); HG.splice(i, 1); } } }
   // ---- Wailing Banshee: three rings of screaming ghost faces sweep outward ----
-  for (let i = BN.length - 1; i >= 0; i--) { const b = BN[i]; if (play) b.t += dt;
+  for (let i = BN.length - 1; i >= 0; i--) { const b = BN[i]; if (b.follow) { b.x=P.x; b.y=P.y; } if (play) b.t += dt;
     for (let r = 0; r < 3; r++) { const t0 = b.t - r * .28; if (t0 < 0) continue; const p = Math.min(1, t0 / 1.1), R = 40 + 480 * p, al = 1 - p, nF = 9;
       const ring: number[] = []; for (let j = 0; j <= 36; j++) { const an = j / 36 * TAU; ring.push(b.x + Math.cos(an) * R, 20, b.y + Math.sin(an) * R * .96); } fx.rib(ring, 22 * al + 4, 22 * al + 4, pal.core, .6 * al, 8, 0); fx.rib(ring, 5, 5, pal.hot, .9 * al, 0, 0);
       for (let f = 0; f < nF; f++) { const an = f / nF * TAU + r * .35 + p * .8, hx = b.x + Math.cos(an) * R, hy = b.y + Math.sin(an) * R; specter(hx, hy, 60 + 30 * Math.sin(T * 12 + f), an + Math.PI, al * .9, T + f, pal, .6); }
@@ -191,10 +297,12 @@ function tickAethIn(dt: number) {
     for (let k = 0; k < 5; k++) { const an = T * 1.8 + k / 5 * TAU, px = P.x + Math.cos(an) * 66, py = P.y + Math.sin(an) * 66; specter(px, py, 46, an + Math.PI / 2, al * (.4 + .6 * f), T + k, pal, .55); }
     fx.gnd(P.x, P.y, 86, pal.mid, .3 * al * f, 0, 0, 0, 0, .8); sigil(P.x, P.y, 76, pal, .35 * al, 8, T); }
   // ---- Midnight (ultimate): Soul Harvest Storm. Every soul on screen is ripped out at once, spirals up into a soul tornado above you, and slams down as one blast ----
-  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; AE.ult = Math.max(0, u.dur - u.t); const env = Math.min(1, u.t * 3, (u.dur - u.t) * 2.5), grow = Math.min(1, u.t / 1.2), slam = Math.max(0, (u.t - 3.5) / .35);
+  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; AE.ult = Math.max(0, u.dur - u.t); const grow=midnightUnit(u.t/1.2);
+    const slam=midnightUnit((u.t-3.5)/.85)**3, env=midnightUnit(u.t*3)*(1-slam);
+    midnightClock(u.t,slam);
     fx.gnd(P.x, P.y, 900, [0, 0, 0], .45 * env, 3, T * .05, 8, 0, .5); fx.gnd(P.x, P.y, 700 * (1 - .6 * slam), pal.mid, .08 * env, 0, 0, 0, 0, .6);
     // the soul tornado: twelve helical arms of souls climb from a wide ring up to a glowing core above you
-    for (let a2 = 0; a2 < 12; a2++) { const pts: number[] = []; for (let j = 0; j <= 30; j++) { const w = j / 30, an = a2 / 12 * TAU + T * (3 + (a2 % 3)) + w * (5 + (a2 % 4)), rr = (430 * Math.pow(1 - w, 1.4) + 30) * (.85 + .15 * (a2 % 3)) * (1 - .55 * slam) * (.35 + .65 * grow); pts.push(P.x + Math.cos(an) * rr, 40 + 520 * Math.pow(w, 1.15) * (1 - slam) * grow, P.y + Math.sin(an) * rr); }
+    for (let a2 = 0; a2 < 12; a2++) { const pts: number[] = []; for (let j = 0; j <= 30; j++) { const w = j / 30, an = a2 / 12 * TAU + u.t * (3 + (a2 % 3)) + w * (5 + (a2 % 4)), rr = (430 * Math.pow(1 - w, 1.4) + 30) * (.85 + .15 * (a2 % 3)) * (1 - .55 * slam) * (.35 + .65 * grow); pts.push(P.x + Math.cos(an) * rr, 40 + 520 * Math.pow(w, 1.15) * (1 - slam) * grow, P.y + Math.sin(an) * rr); }
       fx.rib(pts, 24, 2, pal.mid, .22 * env, 0, 1); fx.rib(pts, 12, 2, pal.core, .8 * env, 8, 1); fx.rib(pts, 3, 1, pal.hot, .9 * env, 0, 1); }
     const rest = play && u.t < 3.5, near = E.filter(e => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < 950 * 950);
     // the storm itself: a rotating black cloud deck, green lightning, wind streaks and flying debris
@@ -211,9 +319,19 @@ function tickAethIn(dt: number) {
     if (play) { u.tk -= dt; if (u.tk <= 0 && u.t < 3.5) { u.tk = .28; for (const e of near) { hit(e, md() * 2.2 * (.5 + u.t / 3.5), P.x, P.y, 0); if (Math.random() < .35) rip(e, .003, 1); } snd.zap(); V.shake = Math.max(V.shake, .2); }
       heal(.05 * dt);
       if (u.t >= 3.2 && !u.sm) { u.sm = 1; animSlow(.45, .3); }
-      if (u.t >= 3.5 && !u.slam) { u.slam = true; sigImpact(P.x, P.y, 320, pal, true); animStop(.12); animZoom(.1); const pil = 1; void pil; for (let q = 0; q < 4; q++) addShock(P.x, P.y, 10 + q * 40, 900 + q * 200, 1, .5 - q * .08); V.shake = 1; V.flash = Math.max(V.flash, .7); lensPulse(P.x, P.y, 900, 1, .8, true); snd.boom(); }
-      if (u.slam && u.t >= u.dur - .05) { BN.push({ x: P.x, y: P.y, t: 0, hit: [new Set<number>(), new Set<number>(), new Set<number>()] }); for (let k = 0; k < 14; k++) { const an = k / 14 * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 320, vy: Math.sin(an) * 320, life: 3.2, t: 0, tg: null, tr: [] as number[] }); } for (const e of near) { hit(e, md() * 22, P.x, P.y, 320); rip(e, .006, 3); } blast(P.x, P.y, 700, 0, true); UL.splice(i, 1); AE.ult = 0; continue; } }
-    if (u.slam) { const k = Math.max(0, 1 - (u.t - 3.5) / .6), bm = [P.x, 0, P.y, P.x, 1000, P.y]; fx.rib(bm, 260 * k, 260 * k, pal.mid, .5 * k, 0, 0); fx.rib(bm, 120 * k, 120 * k, [0, 0, 0], .9 * k, 4, 0); fx.rib(bm, 36 * k, 36 * k, pal.hot, k, 0, 0); } }
-  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+      if (u.t >= 3.5 && !u.slam) {
+        u.slam=true; toll(164); snd.tone(640,62,.83,.11,'triangle');
+        snd.noise(.78,.07,180,3400);
+      }
+      if (u.slam && u.t >= u.dur - .05) { BN.push({ follow:true, x: P.x, y: P.y, t: 0, hit: [new Set<number>(), new Set<number>(), new Set<number>()] }); for (let k = 0; k < 14; k++) { const an = k / 14 * TAU; RP.push({ x: P.x + Math.cos(an) * 40, y: P.y + Math.sin(an) * 40, vx: Math.cos(an) * 320, vy: Math.sin(an) * 320, life: 3.2, t: 0, tg: null, tr: [] as number[] }); } for (const e of near) { hit(e, md() * 22, P.x, P.y, 320); rip(e, .006, 3); } blast(P.x, P.y, 700, 0, true, true); breakMidnight(); UL.splice(i, 1); AE.ult = 0; continue; } }
+  }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur);
+    if(n.midnight){
+      brokenHours(n,play);
+      if(p>=1) NV.splice(i,1);
+      continue;
+    }
+    if(n.follow){ n.x=P.x; n.y=P.y; }
+    ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
   void sz;
 }

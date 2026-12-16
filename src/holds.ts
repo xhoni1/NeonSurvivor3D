@@ -1,14 +1,15 @@
 // Hold-LMB abilities, one per main power, sharing a rechargeable "focus" pool: holding drains it, damage drops as it empties,
 // it refills when you let go. Capacity and refill speed grow with level.
-import { sigHoldGround } from './sig';
+import { sigHoldGround, sigGash } from './sig';
 import { E, P, G, V, ctx, rnd, TAU, hurt, nearest } from './core';
 import { addShock } from './scene';
 import { snd } from './audio';
 import { fuseHold } from './fuse';
-import { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash, constellation, clockFace, soulWisp, glint, nullStar, streakRain } from './vfx';
+import { spawnGd, dropGd } from './gdfx';
+import { sword, trail, blackHole, pop, gush, plasma, runeRing, portal, lens, slash, constellation, clockFace, soulWisp, glint, starRay } from './vfx';
 
 export const H: any = { en: 1, delay: 0, on: 0, act: false, mult: 1, tk: 0, vol: [] as any[], vt: 0, sing: null as any };
-export function resetHold() { H.en = 1; H.delay = 0; H.on = 0; H.act = false; H.tk = 0; H.vt = 0; H.vol.length = 0; H.sing = null; }
+export function resetHold() { H.gd = null; H.nb = []; H.pf = [0, 0, 0, 0, 0]; H.en = 1; H.delay = 0; H.on = 0; H.act = false; H.tk = 0; H.vt = 0; H.vol.length = 0; H.sing = null; }
 const capSec = () => 3 + .25 * P.lv, regen = () => .25 + .02 * P.lv;
 
 function state(dt: number) {
@@ -49,7 +50,7 @@ function holdGround(kind: string, ang: number, aim: any) {
 }
 function holdIn(kind: string, dt: number, pal: any, ang: number, base: number, aim: any) {
   const fx = ctx.fx; const play = G.state === 'play' && dt > 0; if (!play) return;
-  state(dt); const m = H.mult; fx.am = H.act ? Math.sqrt(m) : 1; /* every hold fades as the focus bar empties */ if (H.act) base *= fuseHold(dt, ang, aim, m); const T = performance.now() * .001, c = Math.cos(ang), s = Math.sin(ang);
+  state(dt); if (!H.act && H.gd) { dropGd(H.gd); H.gd = null; } const m = H.mult; fx.am = H.act ? Math.sqrt(m) : 1; /* every hold fades as the focus bar empties */ if (H.act) base *= fuseHold(dt, ang, aim, m); const T = performance.now() * .001, c = Math.cos(ang), s = Math.sin(ang);
   H.tk -= dt; const tick = H.tk <= 0;
   if (kind === 'claws' && H.act) { // blood siphon: tendrils drain the nearest enemies
     if (tick) H.tk = .15;
@@ -133,28 +134,64 @@ function holdIn(kind: string, dt: number, pal: any, ang: number, base: number, a
       const da0 = Math.atan2(dy, dx) - ha, da = Math.atan2(Math.sin(da0), Math.cos(da0)); const swept = da < .05 && da > -.5;   // behind the minute hand
       if (tick) { hurt(e, base * (swept ? .7 : .3) * m, aim.x, aim.y, 0); if (swept && Math.random() < .5) soulWisp(e.x, e.y, .0015); fx.burst(e.x, e.r, e.y, 2, 150, .3, 7, pal.hot, 2, .5); } }
   } else if (kind === 'reaper' && H.act) { // Whirling Saw: a spinning serrated ring in front of you that sprays crystal shards and shreds what it touches
-    if (tick) H.tk = .1; const rg = (G as any).rvGain, R0 = 125, cx = P.x + c * 130, cy = P.y + s * 130, ACC2 = [2.3, 1.1, .3];
+    if (tick) H.tk = .1; const rg = (G as any).rvGain, R0 = 125, cx = P.x + c * 130, cy = P.y + s * 130;
+    // the ring is a small Devourer: a dark floor sigil with a void at its heart, light falls into it
+    for (let d = 0; d < 3; d++) fx.gnd(cx, cy, R0 * 1.05, [0, 0, 0], .9 * m, 3, 0, 5 + d, 0, 6);
+    { const vr = 16 + 8 * Math.sin(T * 6); for (let d = 0; d < 3; d++) fx.gnd(cx, cy, vr, [0, 0, 0], .99 * m, 3, T, 2 + d, 0, 34); fx.gnd(cx, cy, vr * 1.6, pal.hot, .2 * m, 1, .2, 0, T, 1.3); const ba = Math.random() * TAU, br = R0 * .9; fx.p(cx + Math.cos(ba) * br, 26, cy + Math.sin(ba) * br, -Math.cos(ba) * br * 2.2, 0, -Math.sin(ba) * br * 2.2, .4, 4, Math.random() < .3 ? [2.4, 2.4, 2.7] : pal.hot, 1, 0, 0, .9 * m); }
     for (let r = 0; r < 3; r++) { const R = R0 * (1 - r * .27), teeth = 18 - r * 3, rot = T * (13 + r * 5) * (r % 2 ? -1 : 1), tooth = 24 - r * 5, z: number[] = [], stp = TAU / teeth, h = 26 + r * 4;
       for (let i = 0; i <= teeth; i++) { const b = rot + i * stp; z.push(cx + Math.cos(b) * R, h, cy + Math.sin(b) * R, cx + Math.cos(b + stp * .12) * (R + tooth), h, cy + Math.sin(b + stp * .12) * (R + tooth)); }
-      fx.rib(z, 3.6, 3.6, pal.hot, .9 * m, 0, 0); const ring: number[] = []; for (let i = 0; i <= 36; i++) { const b = i / 36 * TAU; ring.push(cx + Math.cos(b) * R * .96, h, cy + Math.sin(b) * R * .96); } fx.rib(ring, 12, 12, pal.core, .5 * m, 6, 0); fx.rib(ring, 22, 22, pal.mid, .25 * m, 0, 0); }
-    fx.p(cx, 30, cy, 0, 0, 0, .1, 150, pal.core, 0, 0, 0, .35 * m); fx.p(cx, 31, cy, 0, 0, 0, .1, 40, [2.4, 2.6, 3], 0, 0, 0, .8 * m); lens(cx, cy, R0 * 1.8, .55 * m, true);
-    fx.rib([P.x + c * 20, 28, P.y + s * 20, cx - c * R0 * .7, 28, cy - s * R0 * .7], 10, 10, pal.mid, .4 * m, 0, 0);
-    for (let q = 0; q < 5; q++) { const a2 = Math.random() * TAU, v = rnd(160, 460); fx.p(cx + Math.cos(a2) * R0, 30, cy + Math.sin(a2) * R0, Math.cos(a2 + .9) * v, rnd(30, 200), Math.sin(a2 + .9) * v, rnd(.5, .9), rnd(9, 17), q % 4 === 0 ? ACC2 : pal.hot, 5.2 + Math.random() * .8, 1.2, 0, m); }
+      const ring: number[] = []; for (let i = 0; i <= 36; i++) { const b = i / 36 * TAU; ring.push(cx + Math.cos(b) * R * .96, h, cy + Math.sin(b) * R * .96); }
+      fx.rib(ring, 34, 34, [0, 0, 0], .2 * m, 4, 0); fx.rib(ring, 22, 22, [0, 0, 0], .45 * m, 4, 0); for (let d = 0; d < 3; d++) fx.rib(ring, 12, 12, [0, 0, 0], .98 * m, 4, 0); fx.rib(z, 14, 14, [0, 0, 0], .3 * m, 4, 0); for (let d = 0; d < 2; d++) fx.rib(z, 6.5, 6.5, [0, 0, 0], .98 * m, 4, 0); fx.rib(z, 6, 6, pal.hot, .1 * m, 0, 0); fx.rib(z, 1.4, 1.4, pal.hot, .75 * m, 0, 0); fx.rib(ring, 7, 7, [2.4, 2.6, 3], .1 * m, 0, 0); fx.rib(ring, 1.5, 1.5, [2.4, 2.6, 3], .65 * m, 0, 0);
+      for (let t = 0; t < 2; t++) { const b = rot * 1.7 + t * 3.1 + r, rr = R + tooth; fx.p(cx + Math.cos(b) * rr, h, cy + Math.sin(b) * rr, Math.cos(b + 1.5) * 260, rnd(10, 90), Math.sin(b + 1.5) * 260, rnd(.25, .5), rnd(3, 6), [2.4, 2.4, 2.7], 1, 1, 0, m); } }
+    lens(cx, cy, R0 * 1.8, .3 * m, true);
+    { const ax = [P.x + c * 20, 28, P.y + s * 20, cx - c * R0 * .7, 28, cy - s * R0 * .7]; fx.rib(ax, 28, 28, [0, 0, 0], .25 * m, 4, 0); for (let d = 0; d < 2; d++) fx.rib(ax, 12, 12, [0, 0, 0], .98 * m, 4, 0); fx.rib(ax, 7, 7, pal.hot, .08 * m, 0, 0); fx.rib(ax, 1.8, 1.8, pal.hot, .6 * m, 0, 0); }
+    // the library slashes ride the saw: one effect for the whole hold, glued to the ring centre, turning with it, white like the saw lines, and stopped the moment you let go
+    if (!H.gd || (H.gd.fx && H.gd.fx.finished)) H.gd = spawnGd('thousand-slashes', cx, cy, { r: 190, speed: 1, color: '#d4d8e2', opts: { duration: 4, detail: 1 }, rot: 0, max: 1 });
+    if (H.gd.fx) { H.gd.fx.group.position.set(cx, 0, cy); H.gd.fx.group.rotation.y = -T * 2.6; }
+    for (let q = 0; q < 5; q++) { const a2 = Math.random() * TAU, v = rnd(160, 460); fx.p(cx + Math.cos(a2) * R0, 30, cy + Math.sin(a2) * R0, Math.cos(a2 + .9) * v, rnd(30, 200), Math.sin(a2 + .9) * v, rnd(.5, .9), rnd(3, 7), q % 3 === 0 ? [2.4, 2.4, 2.7] : pal.hot, 2, 1.2, 0, m); }
     for (const e of E) { if (e.dead) continue; const dx = cx - e.x, dy = cy - e.y, d = Math.hypot(dx, dy) || 1; if (d > R0 + 40 + e.r) continue; if (e.type < 4) { e.x += dx / d * 120 * m * dt; e.y += dy / d * 120 * m * dt; } e.sil = Math.max(e.sil, .4 * m);
-      if (tick) { hurt(e, base * .5 * m, cx, cy, 60); if (rg) rg(1.2); fx.burst(e.x, e.r, e.y, 4, 200, .35, 8, pal.hot, 2, .5); } }
+      { const th = [e.x, 14, e.y, (e.x + cx) / 2 + dy * .12, 20, (e.y + cy) / 2 - dx * .12, cx, 14, cy]; fx.rib(th, 6, 3, [0, 0, 0], .5 * m, 4, 0); fx.rib(th, 1.1, .5, pal.hot, .45 * m, 0, 0); }   // each enemy is tied to the void and dragged in
+      if (tick) { hurt(e, base * .5 * m, cx, cy, 60); if (rg) rg(1.2); sigGash(e.x - 36, e.y - 20, e.x + 36, e.y + 20, pal, 5); fx.burst(e.x, e.r, e.y, 4, 200, .35, 5, [2.4, 2.4, 2.7], 2, .5); } }
   } else if (kind === 'paragon' && H.act) { // Null Barrage: a blur of ink fists; every impact folds the space around it
     if (tick) H.tk = .09; const pm = (G as any).pgMark;
-    for (let k = 0; k < 5; k++) { const ph = (T * 13 + k * 1.3) % 3.14159, reach = 70 + 190 * Math.sin(ph), aa = ang + Math.sin(T * 7 + k * 2.1) * .5, ca2 = Math.cos(aa), sa2 = Math.sin(aa), hx = P.x + ca2 * reach, hy = P.y + sa2 * reach;
-      const arm = [P.x + ca2 * 12, 30, P.y + sa2 * 12, (P.x + hx) / 2, 40, (P.y + hy) / 2, hx, 34, hy]; fx.rib(arm, 20, 34, pal.mid, .3 * m, 0, 0); fx.rib(arm, 15, 28, [0, 0, 0], .97 * m, 4, 0); fx.rib(arm, 1.6, 1.6, pal.hot, .6 * m, 0, 0);
-      fx.gnd(hx + ca2 * 10, hy + sa2 * 10, 22, [0, 0, 0], .99, 3, 0, k, 0, 34); fx.gnd(hx + ca2 * 10, hy + sa2 * 10, 25, pal.hot, .5 * m, 1, .3, 0, 0, 1.3); if (reach > 220) lens(hx, hy, 90, .5 * m, true); }
-    if (tick) { const qa = ang + rnd(-.45, .45), qd = rnd(120, 280), qx = P.x + Math.cos(qa) * qd, qy = P.y + Math.sin(qa) * qd; slash(qx, qy, qa + rnd(-1.2, 1.2), rnd(110, 200), 1); pop(qx, qy, 48, pal, .22); V.shake = Math.max(V.shake, .12); snd.hit(); }
+    // five black fists take turns punching along the cone: black arm, thin white speed lines, a knuckled black fist, and an ink burst with hairline cracks where each one lands
+    const NB: any[] = H.nb || (H.nb = []), PF: number[] = H.pf || (H.pf = [0, 0, 0, 0, 0]);
+    for (let k = 0; k < 5; k++) { const ph = (T * 5.2 + k * .2) % 1, ext = ph < .3 ? Math.pow(ph / .3, .5) : ph < .5 ? 1 : 1 - (ph - .5) / .5, reach = 40 + 230 * ext, cyc = Math.floor(T * 5.2 + k * .2);
+      const aa = ang + (k - 2) * .2 + Math.sin(cyc * 12.9 + k * 4.1) * .08, ca2 = Math.cos(aa), sa2 = Math.sin(aa), hx = P.x + ca2 * reach, hy = P.y + sa2 * reach, nx = -sa2, ny = ca2;
+      const arm = [P.x + ca2 * 14, 32, P.y + sa2 * 14, (P.x + hx) / 2, 38, (P.y + hy) / 2, hx, 34, hy];
+      for (let d = 0; d < 2; d++) fx.rib(arm, 14, 26, [0, 0, 0], .98 * m, 4, 0); fx.rib(arm, 1.5, 1.5, pal.hot, .7 * m, 0, 0);
+      if (ph < .3) for (let l = -1; l <= 1; l++) fx.rib([hx - ca2 * 90 + nx * l * 14, 34, hy - sa2 * 90 + ny * l * 14, hx + nx * l * 14, 34, hy + ny * l * 14], 1.2, .3, pal.hot, .7 * m, 0, 1);   // speed lines
+      for (let d = 0; d < 2; d++) fx.gnd(hx + ca2 * 8, hy + sa2 * 8, 25, [0, 0, 0], .99, 3, 0, k + 1, 0, 34);
+      for (let kn = -1; kn <= 1; kn++) { const kx = hx + ca2 * 26 + nx * kn * 13, ky = hy + sa2 * 26 + ny * kn * 13; fx.rib([hx + ca2 * 12 + nx * kn * 9, 34, hy + sa2 * 12 + ny * kn * 9, kx, 34, ky], 9, 3, [0, 0, 0], .98 * m, 4, 0); fx.rib([hx + ca2 * 14 + nx * kn * 9, 34, hy + sa2 * 14 + ny * kn * 9, kx, 34, ky], 1, .6, pal.hot, .8 * m, 0, 0); }
+      if (PF[k] < .3 && ph >= .3) NB.push({ x: hx + ca2 * 30, y: hy + sa2 * 30, a: aa, t: 0, s: Math.random() * 9 }); PF[k] = ph; }
+    for (let i = NB.length - 1; i >= 0; i--) { const n = NB[i]; n.t += dt; const u = n.t / .4; if (u >= 1) { NB.splice(i, 1); continue; } const al = (1 - u) * m;
+      for (let d = 0; d < 2; d++) fx.gnd(n.x, n.y, 18 + 60 * u, [0, 0, 0], .95 * (1 - u), 3, u, n.s, 0, 1.3); fx.gnd(n.x, n.y, 22 + 70 * u, pal.mid, .3 * al, 1, .1, 0, 0, 1.4);
+      for (let q = 0; q < 5; q++) { const an = n.a + (q - 2) * .55 + Math.sin(n.s + q * 3) * .2, L = (50 + 80 * Math.sin(q * 2.7 + n.s) ** 2 + 40) * Math.min(1, u * 5), cr = [n.x, 20, n.y, n.x + Math.cos(an) * L * .5 + Math.sin(an) * 8, 20, n.y + Math.sin(an) * L * .5 - Math.cos(an) * 8, n.x + Math.cos(an) * L, 20, n.y + Math.sin(an) * L]; fx.rib(cr, 5 * (1 - u), 1, [0, 0, 0], .97 * (1 - u), 4, 0); fx.rib(cr, 1.2, .4, pal.hot, .85 * al, 0, 0); }
+      if (u < .15) { glint(n.x, 26, n.y, 34 * (1 - u * 5), m, pal); for (let q = 0; q < 3; q++) { const an = Math.random() * TAU, v = rnd(120, 360); fx.p(n.x, 24, n.y, Math.cos(an) * v, rnd(20, 120), Math.sin(an) * v, rnd(.3, .6), rnd(3, 6), Math.random() < .3 ? [2.4, 2.4, 2.7] : pal.hot, 1, 1, 0, m); } }
+      if (u < .2) lens(n.x, n.y, 80, .35 * m, true); }
+    if (tick) { const qa = ang + rnd(-.45, .45), qd = rnd(120, 280), qx = P.x + Math.cos(qa) * qd, qy = P.y + Math.sin(qa) * qd; slash(qx, qy, qa + rnd(-1.2, 1.2), rnd(110, 200), 1, pal); V.shake = Math.max(V.shake, .12); snd.hit(); }
     for (const e of E) { if (e.dead) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > 310 + e.r) continue; const da = Math.atan2(dy, dx) - ang; if (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) > .65 && d > e.r + 70) continue;
       if (tick) { hurt(e, base * .4 * m * (1 + .2 * ((e as any).nm || 0)), P.x, P.y, 60); if (pm && Math.random() < .4) pm(e, 1); fx.burst(e.x, e.r, e.y, 3, 170, .3, 7, pal.hot, 2, .5); } }
   } else if (kind === 'nullstar' && H.act) { // Starfall Barrage: tiny black stars and hairline streaks rain at the cursor, each landing with a glint
     if (tick) H.tk = .1; const cx = aim.x, cy = aim.y, RR = 150; const dd = Math.hypot(cx - P.x, cy - P.y); const lx = dd > 620 ? P.x + (cx - P.x) / dd * 620 : cx, ly = dd > 620 ? P.y + (cy - P.y) / dd * 620 : cy;
-    fx.gnd(lx, ly, RR, [0, 0, 0], .35 * m, 3, T * .1, 3, 0, .5); fx.gnd(lx, ly, RR, pal.hot, .4 * m, 1, .2, 0, T, 1.2); fx.gnd(lx, ly, RR * .55, pal.hot, .25 * m, 1, .2, 0, -T, 1.2); streakRain(lx, ly, RR * 1.2, 6, m, 1, pal);
-    for (let q = 0; q < 2; q++) { const a2 = Math.random() * TAU, r2 = Math.sqrt(Math.random()) * RR, sx = lx + Math.cos(a2) * r2, sy = ly + Math.sin(a2) * r2; fx.rib([sx + 120, 520, sy - 40, sx, 14, sy], 6, 1, [0, 0, 0], .9 * m, 4, 0); fx.rib([sx + 120, 520, sy - 40, sx, 14, sy], 1.4, .6, pal.hot, .8 * m, 0, 0); glint(sx, 16, sy, 20 + Math.random() * 12, m, pal); }
-    if (tick) { for (const e of E) { if (e.dead) continue; if (Math.hypot(e.x - lx, e.y - ly) < RR + e.r) { hurt(e, base * .45 * m, lx, ly, 40); nullStar(e.x, e.y, 26, 10, m, T, pal); } } const qa = Math.random() * TAU, qr = Math.random() * RR; slash(lx + Math.cos(qa) * qr, ly + Math.sin(qa) * qr, rnd(0, TAU), 70, .8); }
+    fx.gnd(lx, ly, RR, [0,0,0], .52 * m, 3, 0, 3, 0, .5);
+    // Five staggered comets. Each keeps its landing point for an entire descent.
+    for (let j = 0; j < 5; j++) {
+      const phase = H.on * 2 + j / 5, cycle = Math.floor(phase), u = phase - cycle;
+      const angle = (cycle * 5 + j) * 2.39996, radius = RR * Math.sqrt(((cycle * 3 + j * 7) % 17 + .5) / 17);
+      const x = lx + Math.cos(angle) * radius, y = ly + Math.sin(angle) * radius;
+      const fall = Math.min(1, u / .78), d = 1 - fall * fall, fade = Math.min(1, u * 9, (1 - u) * 5) * m;
+      const hx = x + d * 116, hy = y - d * 44, h = 14 + d * 230;
+      starRay([hx, h, hy, hx + 32, h + 61, hy - 13, hx + 68, h + 132, hy - 26], 13, .5, fade);
+      glint(hx, h, hy, 19, fade, pal);
+      if (fall === 1) {
+        starRay([x - 24, 12, y, x + 24, 12, y], 7, 1, fade);
+        starRay([x, 12, y - 24, x, 12, y + 24], 7, 1, fade);
+        fx.gnd(x, y, 14 + (u - .78) * 130, pal.hot, .42 * fade, 1, .18, 0, 0, 1);
+      }
+    }
+
+    if (tick) { for (const e of E) { if (e.dead) continue; if (Math.hypot(e.x - lx, e.y - ly) < RR + e.r) { hurt(e, base * .45 * m, lx, ly, 40); glint(e.x, 26, e.y, 16, m, pal); } } const qa = Math.random() * TAU, qr = Math.random() * RR; slash(lx + Math.cos(qa) * qr, ly + Math.sin(qa) * qr, rnd(0, TAU), 70, .8, pal); }
   } else if (kind === 'dust' && H.act) { // Jinton: thin, precise golden laser that erases whatever it crosses
     const L = 580, w = 8 * (.6 + .4 * m); if (tick) H.tk = .08;
     beamFx(P.x + c * 24, P.y + s * 24, P.x + c * L, P.y + s * L, pal, w, m);

@@ -5,7 +5,7 @@ import { E, P, G, V, ctx, rnd, TAU, hurt, kill, nearest, cdMul, cm1, cm2, sz } f
 import { addShock } from './scene';
 import { snd } from './audio';
 import { hold } from './holds';
-import { sigImpact, sigCubes, drawSpiral } from './sig';
+import { sigImpact, sigScar, sigGash, drawSpiral } from './sig';
 import { animPose, animKick, animZoom, animStop, animSlow } from './anim';
 import { bigRmb } from './rmbx';
 import { PAL, cube, lance, dome, ringBurst, gush, sigil, pop, impact, tickImpact, stroke, lensPulse } from './vfx';
@@ -51,7 +51,145 @@ function blast(x: number, y: number, R: number, d: number, big = false) {
   for (const e of E) { if (e.dead) continue; const dx = e.x - x, dy = e.y - y; if (dx * dx + dy * dy < (R + e.r) ** 2) hit(e, d, x, y, 200); }
   NV.push({ x, y, R, t: 0, dur: .5, s: Math.random() * 9 }); addShock(x, y, 10, R * 3, .9, .5); V.shake = Math.max(V.shake, big ? .7 : .35); gush(x, y, pal, big ? 40 : 16, big ? 400 : 260); snd.boom();
 }
-export function startDustUlt() { animPose('rise'); animZoom(.08); UL.push({ t: 0, dur: 4, cr: .3 }); V.flash = 1; V.shake = 1; impact(P.x, P.y, .12, pal); snd.boom(); }
+export function startDustUlt() {
+  animPose('rise'); animZoom(.068);
+  UL.push({ t:0, dur:4, grains:0 });
+  V.shake=Math.max(V.shake,.72);
+  addShock(P.x,P.y,18,1040,1,.6);
+  snd.boom(); snd.noise(.74,.1,130,2100);
+}
+
+// The 26 outer cells of a 3x3x3 lattice leave a hollow centre for the player.
+const cells: number[][] = [];
+for(let x=-1;x<=1;x++) for(let h=-1;h<=1;h++) for(let z=-1;z<=1;z++)
+  if(x || h || z) cells.push([x,h,z]);
+
+function grainBlock(x:number,h:number,y:number,r:number,yaw:number,tilt:number,alpha:number) {
+  if(r<1 || alpha<=0) return;
+  const f=ctx.fx, c=Math.cos(yaw), s=Math.sin(yaw), ct=Math.cos(tilt), st=Math.sin(tilt);
+  const faces:number[][]=[];
+  for(const side of [-1,1]){
+    const path:number[]=[];
+    for(let j=0;j<=4;j++){
+      const u=(j===0 || j>=3 ? -1 : 1)*r, v=(j%4<2 ? -1 : 1)*r;
+      const z=v*ct+side*r*st;
+      path.push(x+u*c-z*s,h+side*r*ct-v*st,y+u*s+z*c);
+    }
+    faces.push(path);
+    f.rib(path,5,5,[0,0,0],.82*alpha,4);
+    f.rib(path,1.65,1.65,side===1?pal.hot:pal.mid,.8*alpha);
+  }
+  for(let j=0;j<12;j+=3)
+    f.rib([...faces[0].slice(j,j+3),...faces[1].slice(j,j+3)],1.6,1.6,pal.core,.58*alpha);
+}
+
+const dustUnit=(k:number)=>Math.max(0,Math.min(1,k));
+function compressDust(u:any,dt:number,play:boolean) {
+  const f=ctx.fx, t=u.t, x=P.x, y=P.y;
+  const rise=1-(1-dustUnit(t/.7))**3, closing=dustUnit((t-2.45)/1.48);
+  const squeeze=closing*closing*(3-2*closing), span=rise*(405-397*squeeze);
+  const yaw=.55*t+1.4*squeeze, c=Math.cos(yaw), s=Math.sin(yaw);
+  const lock=dustUnit((t-1.1)/1.3), fade=1-squeeze;
+  f.gnd(x,y,535*rise,[0,0,0],.55*fade,3,t*.12,1,0,.6);
+  if(span>1) cube(x,y,span,pal,.5,yaw/.6);
+  for(let i=0;i<cells.length;i++){
+    const [dx,dh,dz]=cells[i], arrive=dustUnit((t-i*.034)/1.15);
+    if(!arrive) continue;
+    const drift=(1-arrive)**2, space=span*(.67+.68*drift);
+    const px=x+(dx*c-dz*s)*space, py=y+(dx*s+dz*c)*space;
+    const height=16+span*(.88+.59*dh)+drift*380;
+    grainBlock(px,height,py,span*(.135+.15*lock),yaw+drift*3,drift*4,.53*arrive*fade);
+  }
+  if(span>30) for(const dx of [-1,1]) for(const dz of [-1,1])
+    drawSpiral(x+(dx*c-dz*s)*span,y+(dx*s+dz*c)*span,39,span*1.35,pal,.34*fade,t,2);
+  if(play){
+    // Fixed emission rate regardless of refresh rate.
+    u.grains+=dt*(104+210*closing);
+    while(u.grains>=1){
+      u.grains--;
+      const b=rnd(TAU), r=rnd(220,635), ca=Math.cos(b), sa=Math.sin(b);
+      const life=.37-.24*closing;
+      f.p(x+ca*r,rnd(12,110),y+sa*r,-ca*r/life,65,-sa*r/life,life,rnd(4,10),pal.core,1,0,0,.76);
+    }
+    if(t>=2.45 && !u.locked){
+      u.locked=true; animPose('brace'); snd.tone(275,58,1.16,.115,'triangle'); snd.noise(1.2,.1,2350,130);
+    }
+    if(t>=3.68 && !u.sl){
+      u.sl=true; animSlow(.5,.3); animZoom(.078); snd.tone(290,1560,.48,.065,'sine');
+    }
+  }
+  if(closing>0){
+    const r=24+span*.57;
+    f.gnd(x,y,r,pal.core,.66*closing,1,.15,0,0,1.2);
+    f.p(x,28,y,0,0,0,.08,18+42*squeeze,pal.hot,4,0,0,closing);
+  }
+}
+
+function detonateDust() {
+  NV.push({ genesis:true, t:0, dur:2, fronts:[] });
+  animPose('burst'); animStop(.12); animZoom(.11);
+  sigScar(P.x,P.y,300,pal,true);
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12+.16, c=Math.cos(a), s=Math.sin(a), r=i%2?340:558;
+    sigGash(P.x+c*48,P.y+s*48,P.x+c*r,P.y+s*r,pal,15);
+  }
+  lensPulse(P.x,P.y,940,1.24,.88,true);
+  V.flash=Math.max(.31,V.flash); V.shake=Math.max(1.42,V.shake);
+  snd.boom(); snd.tone(76,26,1.3,.23,'sine'); snd.noise(.8,.13,4300,95);
+}
+
+function sandFront(n:any,play:boolean) {
+  const t=n.t, f=ctx.fx, x=P.x, y=P.y, amber=[1.7,.52,.065];
+  const core=(1-dustUnit(t/.67))**2, open=1-(1-dustUnit(t/.48))**3;
+  if(core>0){
+    f.orb(x,28,y,34+330*open,amber,.62*core,2,t,3);
+    f.pil(x,y,110,1260,amber,.55*core,t,5);
+    f.pil(x,y,34,1460,pal.hot,.43*core,t,2);
+    for(let i=0;i<24;i++){
+      const a=i*TAU/24+.21, r=48+(i%2?580:980)*open;
+      const ray=[x,18,y,x+Math.cos(a)*r,38+(i%3)*98,y+Math.sin(a)*r];
+      f.rib(ray,37,1,amber,.34*core); f.rib(ray,4,.5,pal.hot,.69*core);
+    }
+  }
+  for(let j=0;j<3;j++){
+    const elapsed=t-j*.21;
+    if(elapsed<0 || elapsed>=1.48) continue;
+    const u=elapsed/1.48, radius=28+(1150-222*j)*(1-(1-u)**3), fade=(1-u)**1.45;
+    if(play && !n.fronts[j]){
+      n.fronts[j]=true;
+      addShock(x,y,20,1750-250*j,1.53-.25*j,.74);
+      if(j) { snd.noise(.94,.105,1250,110); snd.tone(96-j*17,32,.75,.16,'triangle'); }
+      for(let i=0;i<156;i++){
+        const a=rnd(TAU), c=Math.cos(a), s=Math.sin(a), speed=rnd(320,1350);
+        f.p(x+c*36,12,y+s*36,c*speed,rnd(70,480),s*speed,rnd(.55,1.52),rnd(5,16),
+          i%3?pal.core:amber,i%5===0?2:1,.55,-650,.83);
+      }
+    }
+    const crest:number[]=[];
+    for(let i=0;i<=72;i++){
+      const a=i*TAU/72, curl=Math.sin(12*a+u*6+j), r=radius*(1+.055*curl);
+      const px=x+Math.cos(a)*r, py=y+Math.sin(a)*r, h=10+(1+curl)*57*fade;
+      crest.push(px,h,py);
+      if(i%3===0 && i<72){
+        f.gnd(px,py,95+95*u,[0,0,0],.66*fade,3,a,i,0,.75);
+        f.p(px,h,py,0,0,0,.085,118,amber,0,0,0,.14*fade);
+      }
+    }
+    f.rib(crest,68,68,amber,.38*fade);
+    f.rib(crest,15,15,pal.mid,.58*fade);
+    f.rib(crest,2.5,2.5,pal.hot,.77*fade);
+  }
+  // The compressed cells are ejected, tumble, and shed grains along their arcs.
+  for(let i=0;i<cells.length;i++){
+    const u=dustUnit((t-(i%5)*.055)/1.7);
+    if(u<=0 || u>=1) continue;
+    const a=i*2.39996, r=40+(420+430*(i%7)/6)*(1-(1-u)**3);
+    const px=x+Math.cos(a)*r, py=y+Math.sin(a)*r, h=14+4*u*(1-u)*(125+65*(i%5));
+    const fade=Math.min(1,u*12,(1-u)*2.3);
+    grainBlock(px,h,py,(24+9*(i%4))*(1-.75*u),a+u*6,u*(i%2?8:-7),fade);
+    if(play && i%2===0) f.p(px,h,py,0,-80,0,.33,6,pal.core,1,.4,-380,.7*fade);
+  }
+}
 
 export function tickDust(dt: number) {
   tickImpact(dt);
@@ -118,14 +256,30 @@ export function tickDust(dt: number) {
         if (Math.abs(d) < e.r + 22) { const side = d >= 0 ? 1 : -1; e.x = w.x + tx * lat + w.nx * side * (e.r + 22); e.y = w.y + tz * lat + w.ny * side * (e.r + 22); if (tick) hit(e, sd() * .8, w.x, w.y, 0); } } }
     if (w.t >= w.dur) WL.splice(i, 1); }
   // ultimate: a vast cube erases everything inside
-  for (let i = UL.length - 1; i >= 0; i--) { const u = UL[i]; if (play) u.t += dt; const k = u.t / u.dur; cube(P.x, P.y, 400 * Math.min(1, u.t * 3), pal, .6 * (1 - Math.max(0, k - .85) * 6), T); cube(P.x, P.y, 220 * Math.min(1, u.t * 2), pal, .45, -T);
-    { const sA = Math.min(1, u.t * 3), fadeA = 1 - Math.max(0, k - .85) * 6, cs = Math.cos(T * .6), sn = Math.sin(T * .6), S = 400 * sA;   // spirals climb the four edges of the cube
-      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) drawSpiral(P.x + (sx * cs - sz * sn) * S, P.y + (sx * sn + sz * cs) * S, 46, 230, pal, .4 * fadeA, T, 2);
-      if (k > .78) drawSpiral(P.x, P.y, 380 * (1 - (k - .78) / .22 * .75), 150, pal, .5 * fadeA, T, 5);   // the sand closes in before the erase
-      if (play) for (const e of E) { if (e.dead || Math.abs(e.x - P.x) > 400 || Math.abs(e.y - P.y) > 400 || Math.random() > .35) continue; fx.p(e.x + rnd(-e.r, e.r) * .6, rnd(6, e.r * 1.4), e.y + rnd(-e.r, e.r) * .6, rnd(-20, 20), rnd(60, 190), rnd(-20, 20), rnd(.6, 1.2), rnd(4, 8), Math.random() < .4 ? pal.hot : pal.core, 1, .5, 0, .8); } }
-    if (play) { u.cr -= dt; if (u.cr <= 0 && k < .8) { u.cr = .55; sigCubes(P.x, P.y, 320, 9, pal, 1.3); } if (k > .92 && !u.sl) { u.sl = 1; animSlow(.5, .3); animZoom(.06); }
-      for (const e of E) { if (e.dead) continue; if (e.type < 4) e.hold = Math.max(e.hold || 0, .25); else e.sil = Math.max(e.sil, .5); }
+  for(let i=UL.length-1;i>=0;i--){
+    const u=UL[i];
+    if(play) u.t+=dt;
+    const k=u.t/u.dur;
+    compressDust(u,dt,play);
+    if(play){
+      let dustBudget=48;
+      for(const e of E){
+        if(e.dead) continue;
+        if(e.type<4) e.hold=Math.max(e.hold||0,.25); else e.sil=Math.max(e.sil,.5);
+        if(dustBudget>0 && Math.random()<Math.min(1,dt*22)){
+          dustBudget--;
+          fx.p(e.x+rnd(-e.r,e.r)*.6,8,e.y+rnd(-e.r,e.r)*.6,rnd(-20,20),rnd(65,185),rnd(-20,20),.72,7,pal.core,1,.5,0,.78);
+        }
+      }
       if (k >= 1) { for (const e of E) { if (e.dead) continue; if (e.type < 4) { pop(e.x, e.y, e.r * 2, pal, .3); kill(e); } else hit(e, e.mhp * .4, P.x, P.y, 0); }
-        NV.push({ x: P.x, y: P.y, R: 560, t: 0, dur: .7, s: 4 }); addShock(P.x, P.y, 10, 1400, 1.5, .7); V.flash = 1; V.shake = 1.3; gush(P.x, P.y, pal, 80, 480); impact(P.x, P.y, .1, pal); sigImpact(P.x, P.y, 320, pal, true); animStop(.12); animZoom(.1); snd.boom(); UL.splice(i, 1); } } }
-  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
+        detonateDust(); UL.splice(i,1);
+      }
+    }
+  }
+  for (let i = NV.length - 1; i >= 0; i--) { const n = NV[i]; if (play) n.t += dt; const p = Math.min(1, n.t / n.dur); if(n.genesis){
+      sandFront(n,play);
+      if(p>=1) NV.splice(i,1);
+      continue;
+    }
+    ringBurst(n.x, n.y, n.R, p, pal); sigil(n.x, n.y, n.R * .9, pal, (1 - p) * .9, n.s, p * 1.5); if (p >= 1) NV.splice(i, 1); }
 }
